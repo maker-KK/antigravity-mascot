@@ -2,18 +2,24 @@
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#312E81"/>
-      <stop offset="55%" stop-color="#1D4ED8"/>
+      <stop offset="55%" stop-color="#4F46E5"/>
       <stop offset="100%" stop-color="#0284C7"/>
     </linearGradient>
   </defs>
-  <rect x="12" y="12" width="104" height="104" rx="28" fill="url(#bg)"/>
-  <line x1="64" y1="20" x2="64" y2="34" stroke="#BAE6FD" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="64" cy="18" r="7" fill="#38BDF8"/>
-  <rect x="28" y="34" width="72" height="64" rx="28" fill="#F8FAFC"/>
-  <rect x="36" y="45" width="56" height="36" rx="16" fill="#0F172A"/>
-  <circle cx="52" cy="63" r="6" fill="#38BDF8"/>
-  <circle cx="76" cy="63" r="6" fill="#38BDF8"/>
-  <circle cx="54" cy="60.5" r="2.2" fill="#FFFFFF"/>
-  <circle cx="78" cy="60.5" r="2.2" fill="#FFFFFF"/>
-  <path d="M57 73 Q64 78 71 73" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#bg)"/>
+  <path d="M29 58 Q26 24 55 40 Z" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M99 58 Q102 24 73 40 Z" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M35 52 Q35 34 50 43 Z" fill="#FBCFE8"/>
+  <path d="M93 52 Q93 34 78 43 Z" fill="#FBCFE8"/>
+  <ellipse cx="64" cy="74" rx="39" ry="34" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="3.5"/>
+  <ellipse cx="42" cy="83" rx="7.5" ry="4.5" fill="#FB7185" opacity="0.5"/>
+  <ellipse cx="86" cy="83" rx="7.5" ry="4.5" fill="#FB7185" opacity="0.5"/>
+  <ellipse cx="50" cy="73" rx="7.5" ry="9" fill="#1E1B4B"/>
+  <ellipse cx="78" cy="73" rx="7.5" ry="9" fill="#1E1B4B"/>
+  <circle cx="50" cy="76" r="5" fill="#38BDF8"/>
+  <circle cx="78" cy="76" r="5" fill="#38BDF8"/>
+  <circle cx="47.5" cy="69.5" r="2.8" fill="#FFFFFF"/>
+  <circle cx="75.5" cy="69.5" r="2.8" fill="#FFFFFF"/>
+  <circle cx="64" cy="81" r="2.8" fill="#F472B6"/>
+  <path d="M57 87 Q60.5 91.5 64 87 Q67.5 91.5 71 87" fill="none" stroke="#1E1B4B" stroke-width="2.5" stroke-linecap="round"/>
 </svg>

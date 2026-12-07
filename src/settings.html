@@ -2,22 +2,21 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Antigravity Mascot — 설정 및 컨트롤 데크</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:">
+<title>Antigravity Mascot — 마스코트 컨트롤 데크</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <style>
   :root {
-    --bg: #0B101E;
+    --bg: #0B1020;
     --surface: #131B2E;
-    --surface-hover: #19233B;
+    --surface-2: #19243D;
     --border: rgba(148, 163, 184, 0.16);
     --text: #F1F5F9;
     --text-muted: #94A3B8;
     --agy: #38BDF8;
-    --agy-bg: rgba(56, 189, 248, 0.14);
     --claude: #FB923C;
-    --claude-bg: rgba(251, 146, 60, 0.14);
+    --codex: #34D399;
+    --dsh: #60A5FA;
     --ok: #34D399;
-    --danger: #F87171;
   }
 
   * { box-sizing: border-box; }
@@ -31,16 +30,16 @@
     background: var(--bg);
     color: var(--text);
     font-family: "Malgun Gothic", "Segoe UI", system-ui, sans-serif;
-    font-size: 14px;
+    font-size: 13.5px;
     line-height: 1.5;
     word-break: keep-all;
     font-variant-numeric: tabular-nums;
   }
 
   .wrap {
-    max-width: 640px;
+    max-width: 700px;
     margin: 0 auto;
-    padding: 22px 24px 28px;
+    padding: 20px 22px 28px;
   }
 
   header {
@@ -48,25 +47,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding-bottom: 18px;
+    padding-bottom: 16px;
     border-bottom: 1px solid var(--border);
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .brand-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: #172554;
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
   }
 
   h1 {
@@ -77,7 +59,7 @@
   }
 
   .sub {
-    margin: 2px 0 0;
+    margin: 3px 0 0;
     font-size: 12.5px;
     color: var(--text-muted);
   }
@@ -86,18 +68,94 @@
     font-family: Consolas, "Cascadia Mono", monospace;
     font-size: 12px;
     color: #BAE6FD;
-    background: var(--agy-bg);
+    background: rgba(56, 189, 248, 0.14);
     border: 1px solid rgba(56, 189, 248, 0.3);
     padding: 4px 10px;
     border-radius: 999px;
+    white-space: nowrap;
   }
 
   h2 {
-    margin: 22px 0 10px;
-    font-size: 14.5px;
+    margin: 20px 0 10px;
+    font-size: 14px;
     font-weight: 700;
     color: #E2E8F0;
     letter-spacing: -0.01em;
+  }
+
+  /* 4-Mascot Interactive Roster */
+  .roster {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .char-tile {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transition: border-color 0.18s ease, transform 0.18s ease;
+  }
+  .char-tile:hover {
+    transform: translateY(-2px);
+    border-color: rgba(148, 163, 184, 0.36);
+  }
+
+  .char-preview {
+    width: 86px;
+    height: 84px;
+    display: grid;
+    place-items: center;
+  }
+  .char-preview svg {
+    width: 84px;
+    height: 82px;
+  }
+  .char-preview .eyes-happy,
+  .char-preview .brow-grumpy,
+  .char-preview .brow-angry,
+  .char-preview .m-flat,
+  .char-preview .m-frown,
+  .char-preview .mouth-open {
+    opacity: 0;
+  }
+  .char-tile:hover .char-preview .eyes-open { opacity: 0; }
+  .char-tile:hover .char-preview .eyes-happy { opacity: 1; }
+
+  .char-name {
+    margin-top: 4px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .char-role {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  .tile-actions {
+    margin-top: 9px;
+    display: flex;
+    gap: 5px;
+    width: 100%;
+  }
+  .tile-actions button {
+    flex: 1;
+    padding: 6px 6px;
+    font-size: 11.5px;
+    border-radius: 8px;
+  }
+
+  .stage-bar {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .panel {
@@ -112,7 +170,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 12px 16px;
+    padding: 11px 15px;
   }
   .row + .row {
     border-top: 1px solid var(--border);
@@ -144,18 +202,13 @@
     box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
   }
 
-  /* Accessible switch */
   .switch {
     position: relative;
-    width: 42px;
-    height: 24px;
+    width: 40px;
+    height: 22px;
     flex-shrink: 0;
   }
-  .switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-  }
+  .switch input { opacity: 0; width: 0; height: 0; }
   .slider {
     position: absolute;
     inset: 0;
@@ -167,41 +220,28 @@
   .slider::before {
     content: "";
     position: absolute;
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     left: 3px;
     top: 3px;
     background: #F8FAFC;
     border-radius: 50%;
     transition: transform 0.18s ease;
   }
-  .switch input:checked + .slider {
-    background: #0284C7;
-  }
-  .switch input:checked + .slider::before {
-    transform: translateX(18px);
-  }
-  .switch input:focus-visible + .slider {
-    outline: 2px solid var(--agy);
-    outline-offset: 2px;
-  }
+  .switch input:checked + .slider { background: #0284C7; }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--agy); outline-offset: 2px; }
 
-  select, input[type="range"] {
-    accent-color: var(--agy);
-  }
+  select, input[type="range"] { accent-color: var(--agy); }
   select {
     background: #0B1221;
     color: var(--text);
     border: 1px solid rgba(148, 163, 184, 0.3);
     border-radius: 8px;
     padding: 6px 10px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-family: inherit;
     cursor: pointer;
-  }
-  select:focus-visible {
-    outline: 2px solid var(--agy);
-    outline-offset: 1px;
   }
 
   .range-wrap {
@@ -210,25 +250,18 @@
     gap: 10px;
   }
   .range-val {
-    min-width: 38px;
+    min-width: 36px;
     text-align: right;
-    font-size: 12.5px;
+    font-size: 12px;
     color: #CBD5E1;
-  }
-
-  .btn-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 14px 16px;
   }
 
   button {
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     border-radius: 9px;
-    padding: 8px 13px;
+    padding: 7px 12px;
     cursor: pointer;
     border: 1px solid var(--border);
     background: #1E293B;
@@ -239,32 +272,22 @@
   button:active { transform: translateY(1px); }
   button:focus-visible { outline: 2px solid var(--agy); outline-offset: 2px; }
 
-  button.btn-agy {
-    background: #172554;
-    border-color: rgba(56, 189, 248, 0.4);
-    color: #E0F2FE;
-  }
-  button.btn-agy:hover { background: #1E3A8A; }
-
-  button.btn-claude {
-    background: #431407;
-    border-color: rgba(251, 146, 60, 0.4);
-    color: #FFEDD5;
-  }
-  button.btn-claude:hover { background: #7C2D12; }
-
-  button.btn-rage {
-    background: #450A0A;
-    border-color: rgba(248, 113, 113, 0.45);
-    color: #FEE2E2;
-  }
-  button.btn-rage:hover { background: #7F1D1D; }
+  .btn-agy { background: #172554; border-color: rgba(56, 189, 248, 0.4); color: #E0F2FE; }
+  .btn-agy:hover { background: #1E3A8A; }
+  .btn-claude { background: #431407; border-color: rgba(251, 146, 60, 0.4); color: #FFEDD5; }
+  .btn-claude:hover { background: #7C2D12; }
+  .btn-codex { background: #064E3B; border-color: rgba(52, 211, 153, 0.4); color: #D1FAE5; }
+  .btn-codex:hover { background: #065F46; }
+  .btn-dsh { background: #1E3A8A; border-color: rgba(96, 165, 250, 0.45); color: #DBEAFE; }
+  .btn-dsh:hover { background: #1D4ED8; }
+  .btn-rage { background: #450A0A; border-color: rgba(248, 113, 113, 0.45); color: #FEE2E2; }
+  .btn-rage:hover { background: #7F1D1D; }
 
   .log-list {
-    padding: 10px 16px;
-    font-size: 12.5px;
+    padding: 10px 15px;
+    font-size: 12px;
     color: var(--text-muted);
-    max-height: 132px;
+    max-height: 124px;
     overflow-y: auto;
   }
   .log-item {
@@ -272,111 +295,76 @@
     justify-content: space-between;
     padding: 4px 0;
   }
-  .log-item + .log-item {
-    border-top: 1px dashed rgba(148, 163, 184, 0.12);
-  }
-  .tag-agy { color: var(--agy); font-weight: 600; }
-  .tag-claude { color: var(--claude); font-weight: 600; }
+  .log-item + .log-item { border-top: 1px dashed rgba(148, 163, 184, 0.12); }
+  .tag-antigravity { color: var(--agy); font-weight: 700; }
+  .tag-claude { color: var(--claude); font-weight: 700; }
+  .tag-codex { color: var(--codex); font-weight: 700; }
+  .tag-dsh { color: var(--dsh); font-weight: 700; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="brand">
-      <div class="brand-icon" aria-hidden="true">
-        <svg viewBox="0 0 40 40" width="28" height="28">
-          <line x1="20" y1="4" x2="20" y2="10" stroke="#BAE6FD" stroke-width="2.5" stroke-linecap="round"/>
-          <circle cx="20" cy="3.5" r="2.5" fill="#38BDF8"/>
-          <rect x="7" y="10" width="26" height="24" rx="11" fill="#F8FAFC"/>
-          <rect x="10.5" y="14.5" width="19" height="13" rx="6" fill="#0F172A"/>
-          <circle cx="16" cy="21" r="2.3" fill="#38BDF8"/>
-          <circle cx="24" cy="21" r="2.3" fill="#38BDF8"/>
-        </svg>
-      </div>
-      <div>
-        <h1>Antigravity Mascot</h1>
-        <p class="sub">작업 완료·질문·권한 대기 시 작업표시줄 우측에서 튀어나오는 통합 알림 마스코트</p>
-      </div>
+    <div>
+      <h1>Antigravity Mascot Squad</h1>
+      <p class="sub">AGY · Claude · Codex · DSH 4대 AI 에이전트 통합 작업표시줄 알림 마스코트</p>
     </div>
     <span class="port-pill" id="portBadge">127.0.0.1:47822</span>
   </header>
 
-  <h2>바로 테스트해 보기</h2>
-  <div class="panel">
-    <div class="btn-bar">
-      <button class="btn-agy" id="btnTestAgyQ">Antigravity 질문 알림</button>
-      <button class="btn-agy" id="btnTestAgyDone">Antigravity 작업 완료</button>
-      <button class="btn-claude" id="btnTestClaude">Claude 권한 승인</button>
-      <button class="btn-rage" id="btnTestRage">화남 폭주(3단계) 보기</button>
-      <button id="btnDismiss">마스코트 숨기기</button>
-    </div>
+  <h2>마스코트 4인방 미리보기 &amp; 즉시 테스트</h2>
+  <div class="roster" id="roster"></div>
+
+  <div class="stage-bar">
+    <button id="btnStageGrumpy">🥺 2단계 삐짐 보기 (그라비)</button>
+    <button class="btn-rage" id="btnStageAngry">💢 3단계 폭주 보기 (딥시)</button>
+    <button id="btnDismiss">마스코트 숨기기</button>
   </div>
 
-  <h2>에이전트 훅 연동</h2>
+  <h2>4대 에이전트 연동 상태</h2>
   <div class="panel">
     <div class="row">
       <div>
-        <div class="row-title">
-          <span class="status-dot" id="dotAgy"></span>
-          Antigravity 플러그인 훅 연동
-        </div>
-        <div class="row-desc">질문(ask_question) 및 작업 완료(Stop) 시 즉시 마스코트를 호출합니다.</div>
+        <div class="row-title"><span class="status-dot" id="dotAgy"></span>Antigravity 플러그인 훅 (그라비)</div>
+        <div class="row-desc">질문(ask_question) 및 작업 완료(Stop) 이벤트를 실시간 수신합니다.</div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="chkAgyHook">
-        <span class="slider"></span>
-      </label>
+      <label class="switch"><input type="checkbox" id="chkAgyHook"><span class="slider"></span></label>
     </div>
 
     <div class="row">
       <div>
-        <div class="row-title">Antigravity 작업 완료 시 알림 (Stop 이벤트)</div>
-        <div class="row-desc">백그라운드 대기가 완전히 끝난 턴 종료 시점에 알려줍니다.</div>
+        <div class="row-title"><span class="status-dot" id="dotClaude"></span>Claude Code &amp; Desktop 연동 (클로)</div>
+        <div class="row-desc">권한 승인·질문·완료 신호를 기존 훅을 보존하면서 함께 수신합니다.</div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="chkAgyStop">
-        <span class="slider"></span>
-      </label>
+      <label class="switch"><input type="checkbox" id="chkClaudeHook"><span class="slider"></span></label>
     </div>
 
     <div class="row">
       <div>
-        <div class="row-title">
-          <span class="status-dot" id="dotClaude"></span>
-          Claude Code 훅 연동 (~/.claude/settings.json)
-        </div>
-        <div class="row-desc">기존 설정을 보존하면서 권한 요청·질문·완료 신호를 함께 받습니다.</div>
+        <div class="row-title"><span class="status-dot" id="dotCodex"></span>Codex 데스크탑 알림 감지 (코디)</div>
+        <div class="row-desc">OpenAI Codex 앱의 완료·질문 Windows 알림을 자동 분류해 코디가 알려줍니다.</div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="chkClaudeHook">
-        <span class="slider"></span>
-      </label>
+      <label class="switch"><input type="checkbox" id="chkCodexToast"><span class="slider"></span></label>
     </div>
 
     <div class="row">
       <div>
-        <div class="row-title">Claude 응답 완료 시에도 알림 (Stop 이벤트)</div>
-        <div class="row-desc">질문뿐 아니라 Claude가 일을 마쳤을 때도 놓치지 않게 알려줍니다.</div>
+        <div class="row-title">Codex CLI 훅 추가 연동 (~/.codex/hooks.json)</div>
+        <div class="row-desc">터미널 Codex CLI에서도 Stop 훅을 받고 싶을 때 선택적으로 켭니다.</div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="chkClaudeStop">
-        <span class="slider"></span>
-      </label>
+      <label class="switch"><input type="checkbox" id="chkCodexHook"><span class="slider"></span></label>
     </div>
 
     <div class="row">
       <div>
-        <div class="row-title">Windows 데스크탑 알림 보조 감지</div>
-        <div class="row-desc">데스크탑 앱의 Windows 토스트 알림도 함께 감지합니다.</div>
+        <div class="row-title"><span class="status-dot" id="dotDsh"></span>DSH (DeepSeek Harness) 네이티브 확장 (딥시)</div>
+        <div class="row-desc">~/.dsh/bundles/dsh-mascot-notify 확장으로 승인 요청·턴 완료를 즉시 수신합니다.</div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="chkToasts">
-        <span class="slider"></span>
-      </label>
+      <label class="switch"><input type="checkbox" id="chkDshHook"><span class="slider"></span></label>
     </div>
   </div>
 
-  <h2>마스코트 모양 · 소리 · 실행</h2>
+  <h2>모양 · 소리 · 자동 실행</h2>
   <div class="panel">
     <div class="row">
       <div>
@@ -385,8 +373,8 @@
       </div>
       <select id="selScale">
         <option value="1">작게 (100%)</option>
-        <option value="1.4">보통 (140%)</option>
-        <option value="1.8">크게 (180%)</option>
+        <option value="1.35">보통 (135%)</option>
+        <option value="1.7">크게 (170%)</option>
       </select>
     </div>
 
@@ -404,16 +392,13 @@
 
     <div class="row">
       <div>
-        <div class="row-title">효과음 및 우주인 목소리</div>
-        <div class="row-desc">말풍선이 뜰 때 귀여운 신스 효과음을 재생합니다.</div>
+        <div class="row-title">캐릭터별 고유 효과음 · 목소리</div>
+        <div class="row-desc">그라비·클로·코디·딥시마다 각기 다른 귀여운 효과음을 재생합니다.</div>
       </div>
       <div class="range-wrap">
         <input type="range" id="rngVolume" min="0" max="100" step="5">
         <span class="range-val" id="lblVolume">85%</span>
-        <label class="switch">
-          <input type="checkbox" id="chkSound">
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="chkSound"><span class="slider"></span></label>
       </div>
     </div>
 
@@ -434,21 +419,55 @@
         <div class="row-title">Windows 시작 시 자동 실행</div>
         <div class="row-desc">PC 부팅 시 트레이에서 자동으로 대기합니다.</div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="chkAutostart">
-        <span class="slider"></span>
-      </label>
+      <label class="switch"><input type="checkbox" id="chkAutostart"><span class="slider"></span></label>
     </div>
   </div>
 
   <h2>최근 감지된 알림 로그</h2>
   <div class="panel">
-    <div class="log-list" id="logList">아직 수신된 이벤트가 없습니다. 위의 테스트 버튼을 눌러보세요!</div>
+    <div class="log-list" id="logList">아직 수신된 이벤트가 없습니다. 위 마스코트 카드에서 테스트를 눌러보세요!</div>
   </div>
 </div>
 
+<script src="./characters.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const CHARS = window.MASCOT_CHARACTERS;
+
+const ROSTER_META = [
+  { id: 'antigravity', btnCls: 'btn-agy', reason: 'question' },
+  { id: 'claude',      btnCls: 'btn-claude', reason: 'permission' },
+  { id: 'codex',       btnCls: 'btn-codex', reason: 'complete' },
+  { id: 'dsh',         btnCls: 'btn-dsh', reason: 'complete' },
+];
+
+function buildRoster() {
+  const container = $('roster');
+  container.innerHTML = ROSTER_META.map(({ id, btnCls }) => {
+    const ch = CHARS[id];
+    return `
+      <div class="char-tile">
+        <div class="char-preview">${ch.svg(`card_${id}`)}</div>
+        <div class="char-name">${ch.appLabel} · ${ch.nameKo}</div>
+        <div class="char-role">${ch.roleKo}</div>
+        <div class="tile-actions">
+          <button class="${btnCls}" data-test="${id}">알림</button>
+          <button data-focus="${id}" title="${ch.appLabel} 창 바로 열기">열기 ↗</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('[data-test]').forEach(btn => {
+    const id = btn.getAttribute('data-test');
+    const meta = ROSTER_META.find(m => m.id === id);
+    btn.onclick = () => api.triggerTest({ source: id, reason: meta.reason, stage: 0 });
+  });
+  container.querySelectorAll('[data-focus]').forEach(btn => {
+    const id = btn.getAttribute('data-focus');
+    btn.onclick = () => api.focusApp(id);
+  });
+}
 
 function render(state) {
   if (!state) return;
@@ -456,17 +475,19 @@ function render(state) {
   $('portBadge').textContent = `127.0.0.1:${port}`;
 
   $('chkAgyHook').checked = !!cfg.agyHook;
-  $('chkAgyStop').checked = !!cfg.agyStopHook;
-  $('chkAgyStop').disabled = !cfg.agyHook;
   $('dotAgy').classList.toggle('on', !!(hooks && hooks.antigravity && hooks.antigravity.enabled));
 
   $('chkClaudeHook').checked = !!cfg.claudeHook;
-  $('chkClaudeStop').checked = !!cfg.claudeStopHook;
-  $('chkClaudeStop').disabled = !cfg.claudeHook;
   $('dotClaude').classList.toggle('on', !!(hooks && hooks.claude && hooks.claude.installed));
 
-  $('chkToasts').checked = !!cfg.toasts;
-  $('selScale').value = String(cfg.scale || 1.4);
+  $('chkCodexToast').checked = cfg.codexToast !== false;
+  $('chkCodexHook').checked = !!cfg.codexHook;
+  $('dotCodex').classList.toggle('on', !!(cfg.codexToast || (hooks && hooks.codex && hooks.codex.installed)));
+
+  $('chkDshHook').checked = cfg.dshHook !== false;
+  $('dotDsh').classList.toggle('on', !!(hooks && hooks.dsh && hooks.dsh.installed));
+
+  $('selScale').value = String(cfg.scale || 1.35);
   $('selPause').value = String(cfg.pauseSec || 7);
   $('chkSound').checked = !!cfg.sound;
   const volPct = Math.round((typeof cfg.volume === 'number' ? cfg.volume : 0.85) * 100);
@@ -476,10 +497,10 @@ function render(state) {
   $('chkAutostart').checked = !!cfg.autostart;
 
   if (Array.isArray(recentEvents) && recentEvents.length > 0) {
+    const labels = { antigravity: 'Antigravity', claude: 'Claude', codex: 'Codex', dsh: 'DSH' };
     $('logList').innerHTML = recentEvents.map(ev => {
-      const cls = ev.source === 'claude' ? 'tag-claude' : 'tag-agy';
-      const label = ev.source === 'claude' ? 'Claude' : 'Antigravity';
-      return `<div class="log-item"><span><span class="${cls}">[${label}]</span> ${ev.detail}</span><span>${ev.time}</span></div>`;
+      const src = ev.source || 'antigravity';
+      return `<div class="log-item"><span><span class="tag-${src}">[${labels[src] || src}]</span> ${ev.detail}</span><span>${ev.time}</span></div>`;
     }).join('');
   }
 }
@@ -489,11 +510,11 @@ async function patch(p) {
   render(next);
 }
 
-$('chkAgyHook').onchange = e => patch({ agyHook: e.target.checked });
-$('chkAgyStop').onchange = e => patch({ agyStopHook: e.target.checked });
-$('chkClaudeHook').onchange = e => patch({ claudeHook: e.target.checked });
-$('chkClaudeStop').onchange = e => patch({ claudeStopHook: e.target.checked });
-$('chkToasts').onchange = e => patch({ toasts: e.target.checked });
+$('chkAgyHook').onchange = e => patch({ agyHook: e.target.checked, agyStopHook: e.target.checked });
+$('chkClaudeHook').onchange = e => patch({ claudeHook: e.target.checked, claudeStopHook: e.target.checked });
+$('chkCodexToast').onchange = e => patch({ codexToast: e.target.checked });
+$('chkCodexHook').onchange = e => patch({ codexHook: e.target.checked });
+$('chkDshHook').onchange = e => patch({ dshHook: e.target.checked });
 $('selScale').onchange = e => patch({ scale: Number(e.target.value) });
 $('selPause').onchange = e => patch({ pauseSec: Number(e.target.value) });
 $('chkSound').onchange = e => patch({ sound: e.target.checked });
@@ -502,12 +523,11 @@ $('rngVolume').onchange = e => patch({ volume: Number(e.target.value) / 100 });
 $('selLang').onchange = e => patch({ lang: e.target.value });
 $('chkAutostart').onchange = e => patch({ autostart: e.target.checked });
 
-$('btnTestAgyQ').onclick = () => api.triggerTest({ source: 'antigravity', reason: 'question', stage: 0 });
-$('btnTestAgyDone').onclick = () => api.triggerTest({ source: 'antigravity', reason: 'complete', stage: 0 });
-$('btnTestClaude').onclick = () => api.triggerTest({ source: 'claude', reason: 'permission', stage: 0 });
-$('btnTestRage').onclick = () => api.triggerTest({ source: 'antigravity', reason: 'question', stage: 2 });
+$('btnStageGrumpy').onclick = () => api.triggerTest({ source: 'antigravity', reason: 'question', stage: 1 });
+$('btnStageAngry').onclick = () => api.triggerTest({ source: 'dsh', reason: 'complete', stage: 2 });
 $('btnDismiss').onclick = () => api.dismiss();
 
+buildRoster();
 api.getState().then(render);
 api.on('stateChanged', render);
 </script>

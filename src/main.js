@@ -1,14 +1,20 @@
-// Antigravity Mascot — Main Process
-// Unified Windows taskbar companion for Antigravity & Claude Code / Claude Desktop.
+// Antigravity Mascot v1.1 — Main Process
+// Unified Windows taskbar companion with 4 bespoke characters for:
+//   - Antigravity (Gravi — Zero-G Starlight Space Kitty)
+//   - Claude      (Chlo  — Cozy Apricot Sunburst Bear)
+//   - Codex       (Codi  — Mint OpenAI Blossom Penguin)
+//   - DSH         (Deepy — DeepSeek Harness Baby Whale)
 const { app, BrowserWindow, Tray, Menu, screen, ipcMain, shell, nativeImage, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
 const i18n = require('./i18n');
 const agyHooks = require('./hooks-antigravity');
 const claudeHooks = require('./hooks-claude');
+const codexHooks = require('./hooks-codex');
+const dshHooks = require('./hooks-dsh');
 const toasts = require('./toasts');
 
 let w32 = null;
@@ -19,8 +25,9 @@ try {
 }
 
 const PORT = +process.env.MASCOT_PORT || agyHooks.DEFAULT_PORT;
-const BASE_HEIGHT = 215;
-const SCALES = [1, 1.4, 1.8];
+const BASE_HEIGHT = 248;
+const SCALES = [1, 1.35, 1.7];
+const SOURCES = ['antigravity', 'claude', 'codex', 'dsh'];
 const ASSETS = path.join(__dirname, '..', 'assets');
 
 app.setAppUserModelId('com.makerkk.antigravity.mascot');
@@ -46,7 +53,7 @@ const cfgFile = () => process.env.MASCOT_CONFIG || path.join(app.getPath('userDa
 
 let cfg = {
   lang: 'auto',
-  scale: 1.4,
+  scale: 1.35,
   sound: true,
   volume: 0.85,
   pauseSec: 7,
@@ -55,6 +62,9 @@ let cfg = {
   agyStopHook: true,
   claudeHook: true,
   claudeStopHook: true,
+  codexToast: true,
+  codexHook: false,
+  dshHook: true,
   toasts: true,
   firstRunDone: false,
 };
@@ -62,7 +72,9 @@ let cfg = {
 function loadCfg() {
   try {
     if (fs.existsSync(cfgFile())) {
-      cfg = { ...cfg, ...JSON.parse(fs.readFileSync(cfgFile(), 'utf8')) };
+      const saved = JSON.parse(fs.readFileSync(cfgFile(), 'utf8'));
+      cfg = { ...cfg, ...saved };
+      if (!SCALES.includes(cfg.scale)) cfg.scale = 1.35;
     }
   } catch (e) {
     console.error('[cfg] load error:', e.message);
@@ -78,9 +90,39 @@ function saveCfg() {
   }
 }
 
-const curScale = () => (SCALES.includes(cfg.scale) ? cfg.scale : 1.4);
+const curScale = () => (SCALES.includes(cfg.scale) ? cfg.scale : 1.35);
 const curLang = () => i18n.resolve(cfg.lang);
 const t = () => i18n.T[curLang()];
+const normalizeSource = s => (SOURCES.includes(s) ? s : 'antigravity');
+
+// ---------- Target App Descriptors (Window Detection + Focus/Launch) ----------
+const APP_TARGETS = {
+  antigravity: {
+    exes: ['antigravity.exe'],
+    titleRe: /\bantigravity\b/i,
+    aumid: 'electron.app.Antigravity',
+    fallbackExe: () => path.join(process.env.LOCALAPPDATA || '', 'Programs', 'antigravity', 'Antigravity.exe'),
+  },
+  claude: {
+    exes: ['claude.exe'],
+    titleRe: /\bclaude\b/i,
+    aumid: 'Claude_pzs8sxrjxfjjc!Claude',
+    protocol: 'claude://',
+    fallbackExe: () => '',
+  },
+  codex: {
+    exes: ['codex.exe'],
+    titleRe: /\bcodex\b/i,
+    aumid: 'OpenAI.Codex_2p2nqsd0c76g0!App',
+    fallbackExe: () => '',
+  },
+  dsh: {
+    exes: ['deepseek harness.exe', 'dsh.exe'],
+    titleRe: /deepseek\s*harness|\bdsh\b/i,
+    aumid: 'com.deepseek.dsh',
+    fallbackExe: () => path.join(process.env.LOCALAPPDATA || '', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'),
+  },
+};
 
 // ---------- Runtime State ----------
 let overlayWin = null;
@@ -89,37 +131,37 @@ let tray = null;
 let server = null;
 let stopToasts = null;
 
-let activeAlert = null; // { source: 'antigravity'|'claude', reason: string } | null
+let activeAlert = null; // { source, reason } | null
+let lastShownSource = 'antigravity';
 let pendingStatusReply = null;
 const recentEvents = [];
 
-const fgActive = { antigravity: false, claude: false };
-const lastHwnd = { antigravity: 0, claude: 0 };
+const fgActive = { antigravity: false, claude: false, codex: false, dsh: false };
+const lastHwnd = { antigravity: 0, claude: 0, codex: 0, dsh: 0 };
 const knownExe = {
-  antigravity: path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Antigravity', 'Antigravity.exe'),
+  antigravity: APP_TARGETS.antigravity.fallbackExe(),
   claude: '',
+  codex: '',
+  dsh: APP_TARGETS.dsh.fallbackExe(),
 };
 
 function recordEvent(source, detail) {
   const now = new Date();
   const time = now.toTimeString().slice(0, 8);
-  recentEvents.unshift({ source, detail, time });
-  if (recentEvents.length > 12) recentEvents.length = 12;
+  recentEvents.unshift({ source: normalizeSource(source), detail, time });
+  if (recentEvents.length > 16) recentEvents.length = 16;
   broadcastState();
 }
 
-function isAntigravityWindow(w) {
+function matchesApp(w, source) {
   if (!w || w.pid === process.pid) return false;
-  if (w.exe === 'antigravity.exe') return true;
   if (/mascot/i.test(w.title) || w.exe === 'antigravitymascot.exe') return false;
-  return /\bantigravity\b/i.test(w.title);
-}
-
-function isClaudeWindow(w) {
-  if (!w || w.pid === process.pid) return false;
-  if (w.exe === 'claude.exe') return true;
-  if (/mascot/i.test(w.title) || w.exe === 'antigravitymascot.exe') return false;
-  return /\bclaude\b/i.test(w.title);
+  const spec = APP_TARGETS[source];
+  if (!spec) return false;
+  if (spec.exes.includes(w.exe)) return true;
+  // Avoid matching a browser tab mentioning the app name when the native desktop app exists
+  if (/^(chrome|msedge|firefox|brave|arc)\.exe$/.test(w.exe)) return false;
+  return spec.titleRe.test(w.title);
 }
 
 // ---------- Overlay Window ----------
@@ -203,14 +245,16 @@ function showOverlay() {
 
 function notify({ source = 'antigravity', reason = 'complete', stage = 0, force = false } = {}) {
   if (!overlayWin || overlayWin.isDestroyed()) return false;
-  const src = source === 'claude' ? 'claude' : 'antigravity';
+  const src = normalizeSource(source);
   if (!force) {
     if (fgActive[src]) return false; // User is already looking at that app!
-    if (activeAlert && activeAlert.source === src) return false; // Already alerting for this app
+    if (activeAlert && activeAlert.source === src) return false;
   }
   activeAlert = { source: src, reason };
+  lastShownSource = src;
   showOverlay();
   overlayWin.webContents.send('notify', { source: src, reason, stage });
+  broadcastState();
   return true;
 }
 
@@ -219,6 +263,7 @@ function dismiss(onlySource = null) {
   if (onlySource && activeAlert.source !== onlySource) return;
   activeAlert = null;
   overlayWin.webContents.send('leave');
+  broadcastState();
 }
 
 // ---------- Settings / Control Deck Window ----------
@@ -231,6 +276,8 @@ function getFullState() {
     hooks: {
       antigravity: agyHooks.status(PORT),
       claude: claudeHooks.status(PORT),
+      codex: codexHooks.status(PORT),
+      dsh: dshHooks.status(PORT),
     },
     recentEvents,
   };
@@ -250,12 +297,12 @@ function openSettingsWindow() {
     return;
   }
   settingsWin = new BrowserWindow({
-    width: 680,
-    height: 760,
-    minWidth: 540,
-    minHeight: 560,
-    backgroundColor: '#0B101E',
-    title: 'Antigravity Mascot — 설정 및 컨트롤 데크',
+    width: 740,
+    height: 820,
+    minWidth: 580,
+    minHeight: 600,
+    backgroundColor: '#0B1020',
+    title: 'Antigravity Mascot — 마스코트 컨트롤 데크',
     icon: path.join(ASSETS, 'icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -270,7 +317,7 @@ function openSettingsWindow() {
   settingsWin.on('closed', () => { settingsWin = null; });
 }
 
-// ---------- Foreground Polling & Target Focus ----------
+// ---------- Foreground Polling & Bulletproof Target Activation ----------
 function pollForeground() {
   if (!w32) return;
   let fg = null;
@@ -280,58 +327,83 @@ function pollForeground() {
     return;
   }
 
-  const agyNow = isAntigravityWindow(fg);
-  const claudeNow = isClaudeWindow(fg);
-
-  if (agyNow) {
-    lastHwnd.antigravity = fg.hwnd;
-    if (fg.exe === 'antigravity.exe' && fg.path) knownExe.antigravity = fg.path;
-    if (activeAlert && activeAlert.source === 'antigravity') dismiss('antigravity');
+  for (const src of SOURCES) {
+    const now = matchesApp(fg, src);
+    if (now) {
+      lastHwnd[src] = fg.hwnd;
+      if (APP_TARGETS[src].exes.includes(fg.exe) && fg.path && !/\\WindowsApps\\/i.test(fg.path)) {
+        knownExe[src] = fg.path;
+      }
+      if (activeAlert && activeAlert.source === src) {
+        dismiss(src);
+      }
+    }
+    fgActive[src] = now;
   }
-  if (claudeNow) {
-    lastHwnd.claude = fg.hwnd;
-    if (fg.exe === 'claude.exe' && fg.path) knownExe.claude = fg.path;
-    if (activeAlert && activeAlert.source === 'claude') dismiss('claude');
-  }
+}
 
-  fgActive.antigravity = agyNow;
-  fgActive.claude = claudeNow;
+function launchViaAumid(aumid) {
+  if (!aumid) return false;
+  try {
+    execFile('explorer.exe', [`shell:AppsFolder\\${aumid}`], { windowsHide: true }, () => {});
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function focusTarget(source) {
-  const src = source === 'claude' ? 'claude' : 'antigravity';
-  if (!w32) {
-    if (src === 'claude') shell.openExternal('claude://');
-    return;
+  const src = normalizeSource(source);
+  const spec = APP_TARGETS[src];
+  let activated = false;
+
+  if (w32) {
+    try {
+      // 1. Prefer last known real window if still alive
+      let h = w32.alive(lastHwnd[src]) ? lastHwnd[src] : 0;
+
+      // 2. Otherwise find the highest-scored real app window by executable name
+      if (!h) {
+        const byExe = w32.windowsOf(spec.exes, { visibleOnly: true, realAppOnly: true });
+        if (byExe.length) h = byExe[0].hwnd;
+      }
+
+      // 3. Otherwise search non-browser windows matching app title
+      if (!h) {
+        const byTitle = w32.windowsMatching(w => matchesApp(w, src), { visibleOnly: true, realAppOnly: true });
+        if (byTitle.length) h = byTitle[0].hwnd;
+      }
+
+      if (h) {
+        activated = w32.activate(h);
+        if (activated) return true;
+      }
+    } catch (e) {
+      console.error('[focusTarget:win32]', src, e.message);
+    }
   }
-  try {
-    let h = w32.alive(lastHwnd[src]) ? lastHwnd[src] : 0;
-    if (!h) {
-      const exeName = src === 'claude' ? 'claude.exe' : 'antigravity.exe';
-      const byExe = w32.windowsOf(exeName);
-      if (byExe.length) h = byExe[0].hwnd;
-    }
-    if (!h) {
-      const matcher = src === 'claude' ? isClaudeWindow : isAntigravityWindow;
-      const byTitle = w32.windowsMatching(matcher);
-      if (byTitle.length) h = byTitle[0].hwnd;
-    }
-    if (h) {
-      w32.activate(h);
-      return;
-    }
-    // Hidden to tray -> re-launching single-instance app restores its main window
-    const exeName = src === 'claude' ? 'claude.exe' : 'antigravity.exe';
-    const hidden = w32.windowsOf(exeName, { visibleOnly: false });
-    const exe = (hidden[0] && hidden[0].path) || knownExe[src];
-    if (exe && fs.existsSync(exe)) {
+
+  // 4. App may be closed to system tray or MSIX-packaged (WindowsApps cannot be spawned directly!)
+  // Launching via shell:AppsFolder\<AUMID> activates & restores MSIX/Electron single-instance apps reliably!
+  if (spec.aumid && launchViaAumid(spec.aumid)) {
+    return true;
+  }
+
+  // 5. Fallback to non-WindowsApps executable path or custom URI protocol
+  const exe = knownExe[src] || spec.fallbackExe();
+  if (exe && !/\\WindowsApps\\/i.test(exe) && fs.existsSync(exe)) {
+    try {
       spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
-    } else if (src === 'claude') {
-      shell.openExternal('claude://');
-    }
-  } catch (e) {
-    console.error('[focusTarget]', src, e.message);
+      return true;
+    } catch {}
   }
+
+  if (spec.protocol) {
+    shell.openExternal(spec.protocol).catch(() => {});
+    return true;
+  }
+
+  return activated;
 }
 
 // ---------- Hook Sync ----------
@@ -353,6 +425,22 @@ function syncAllHooks() {
     });
   } catch (e) {
     console.error('[hooks:claude]', e.message);
+  }
+  try {
+    codexHooks.apply({
+      enabled: !!cfg.codexHook,
+      port: PORT,
+    });
+  } catch (e) {
+    console.error('[hooks:codex]', e.message);
+  }
+  try {
+    dshHooks.apply({
+      enabled: !!cfg.dshHook,
+      port: PORT,
+    });
+  } catch (e) {
+    console.error('[hooks:dsh]', e.message);
   }
 }
 
@@ -420,7 +508,6 @@ function startHookServer() {
           return;
         }
 
-        // Stop event
         const term = payload.terminationReason || 'NO_TOOL_CALL';
         const isErr = term === 'ERROR' || !!payload.error;
         const skipBg = payload.fullyIdle === false && !isErr;
@@ -435,7 +522,7 @@ function startHookServer() {
         return;
       }
 
-      // 2. Claude Code Hook Endpoint (204 empty body)
+      // 2. Claude Code Hook Endpoint
       if (pathname === '/hook/claude' || pathname === '/hook') {
         res.writeHead(204);
         res.end();
@@ -460,9 +547,50 @@ function startHookServer() {
         return;
       }
 
-      // 3. Direct control endpoints (/test, /notify, /dismiss)
+      // 3. Codex CLI Hook Endpoint
+      if (pathname === '/hook/codex') {
+        res.writeHead(204);
+        res.end();
+        let payload = {};
+        try { payload = JSON.parse(body || '{}'); } catch {}
+        const ev = payload.hook_event_name || parsed.searchParams.get('event') || 'Stop';
+        if (ev === 'UserPromptSubmit') {
+          dismiss('codex');
+          return;
+        }
+        recordEvent('codex', `Codex 훅 수신 (${ev})`);
+        notify({ source: 'codex', reason: ev === 'Stop' ? 'complete' : 'question' });
+        return;
+      }
+
+      // 4. DSH (DeepSeek Harness) Cordis Extension Endpoint
+      if (pathname === '/hook/dsh') {
+        res.writeHead(204);
+        res.end();
+        let payload = {};
+        try { payload = JSON.parse(body || '{}'); } catch {}
+        const ev = payload.event || parsed.searchParams.get('event') || 'turn/end';
+        const reason = payload.reason || 'complete';
+
+        if (reason === 'dismiss' || ev === 'turn/start' || ev === 'approval/decided') {
+          dismiss('dsh');
+          return;
+        }
+        const label = reason === 'permission'
+          ? `권한 승인 요청 (${payload.toolName || ev})`
+          : reason === 'question'
+            ? `질문 요청 (${payload.toolName || ev})`
+            : reason === 'error'
+              ? `오류 정지 (${ev})`
+              : '작업 완료 및 대기 (turn/end)';
+        recordEvent('dsh', label);
+        notify({ source: 'dsh', reason });
+        return;
+      }
+
+      // 5. Direct control endpoints (/test, /notify, /dismiss, /focus)
       if (pathname === '/test' || pathname === '/notify') {
-        const source = parsed.searchParams.get('source') || 'antigravity';
+        const source = normalizeSource(parsed.searchParams.get('source') || 'antigravity');
         const reason = parsed.searchParams.get('reason') || 'complete';
         const stage = Number(parsed.searchParams.get('stage') || 0);
         const force = pathname === '/test';
@@ -476,6 +604,14 @@ function startHookServer() {
       if (pathname === '/dismiss') {
         const source = parsed.searchParams.get('source') || null;
         dismiss(source);
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      if (pathname === '/focus') {
+        const source = normalizeSource(parsed.searchParams.get('source') || lastShownSource);
+        focusTarget(source);
         res.writeHead(204);
         res.end();
         return;
@@ -540,7 +676,11 @@ function applyConfigPatch(patch) {
   }
   pushOverlayConfig();
 
-  if ('agyHook' in patch || 'agyStopHook' in patch || 'claudeHook' in patch || 'claudeStopHook' in patch) {
+  if (
+    'agyHook' in patch || 'agyStopHook' in patch ||
+    'claudeHook' in patch || 'claudeStopHook' in patch ||
+    'codexHook' in patch || 'dshHook' in patch
+  ) {
     syncAllHooks();
   }
   if ('autostart' in patch) {
@@ -562,6 +702,8 @@ function buildTrayMenu() {
     { type: 'separator' },
     { label: T.testAgy, click: () => { recordEvent('antigravity', '트레이 테스트'); notify({ source: 'antigravity', reason: 'question', force: true }); } },
     { label: T.testClaude, click: () => { recordEvent('claude', '트레이 테스트'); notify({ source: 'claude', reason: 'permission', force: true }); } },
+    { label: T.testCodex, click: () => { recordEvent('codex', '트레이 테스트'); notify({ source: 'codex', reason: 'complete', force: true }); } },
+    { label: T.testDsh, click: () => { recordEvent('dsh', '트레이 테스트'); notify({ source: 'dsh', reason: 'complete', force: true }); } },
     { label: T.dismissNow, click: () => dismiss() },
     { type: 'separator' },
     {
@@ -572,7 +714,7 @@ function buildTrayMenu() {
         checked: curScale() === val,
         click: () => {
           applyConfigPatch({ scale: val });
-          notify({ source: 'antigravity', reason: 'complete', force: true });
+          notify({ source: lastShownSource, reason: 'complete', force: true });
         },
       })),
     },
@@ -605,24 +747,22 @@ function buildTrayMenu() {
       click: m => applyConfigPatch({ agyHook: m.checked }),
     },
     {
-      label: T.agyStopHook,
-      type: 'checkbox',
-      checked: cfg.agyStopHook,
-      enabled: cfg.agyHook,
-      click: m => applyConfigPatch({ agyStopHook: m.checked }),
-    },
-    {
       label: T.claudeSection,
       type: 'checkbox',
       checked: cfg.claudeHook,
       click: m => applyConfigPatch({ claudeHook: m.checked }),
     },
     {
-      label: T.claudeStopHook,
+      label: T.codexSection,
       type: 'checkbox',
-      checked: cfg.claudeStopHook,
-      enabled: cfg.claudeHook,
-      click: m => applyConfigPatch({ claudeStopHook: m.checked }),
+      checked: cfg.codexToast,
+      click: m => applyConfigPatch({ codexToast: m.checked }),
+    },
+    {
+      label: T.dshSection,
+      type: 'checkbox',
+      checked: cfg.dshHook,
+      click: m => applyConfigPatch({ dshHook: m.checked }),
     },
     {
       label: T.toasts,
@@ -660,10 +800,16 @@ ipcMain.on('mascot:idle', () => {
 
 ipcMain.on('mascot:ping', (_e, on) => setTrayPing(on));
 
-ipcMain.on('mascot:clicked', () => {
-  const target = activeAlert ? activeAlert.source : 'antigravity';
+ipcMain.on('mascot:clicked', (_e, rendererSource) => {
+  const target = normalizeSource(
+    rendererSource || (activeAlert && activeAlert.source) || lastShownSource
+  );
   activeAlert = null;
+  if (overlayWin && !overlayWin.isDestroyed()) {
+    overlayWin.setIgnoreMouseEvents(true, { forward: true });
+  }
   focusTarget(target);
+  broadcastState();
 });
 
 ipcMain.on('mascot:status', (_e, s) => {
@@ -676,12 +822,13 @@ ipcMain.on('mascot:status', (_e, s) => {
 ipcMain.handle('settings:getState', () => getFullState());
 ipcMain.handle('settings:updateConfig', (_e, patch) => applyConfigPatch(patch || {}));
 ipcMain.handle('settings:test', (_e, opts = {}) => {
-  const source = opts.source || 'antigravity';
+  const source = normalizeSource(opts.source || 'antigravity');
   const reason = opts.reason || 'question';
   const stage = Number(opts.stage || 0);
   recordEvent(source, `컨트롤 데크 테스트 (${reason})`);
   return notify({ source, reason, stage, force: true });
 });
+ipcMain.handle('settings:focusApp', (_e, source) => focusTarget(normalizeSource(source)));
 ipcMain.handle('settings:dismiss', () => {
   dismiss();
   return true;
@@ -719,10 +866,11 @@ app.whenReady().then(() => {
   if (cfg.autostart) applyAutostart(true);
   setInterval(pollForeground, 300);
 
-  stopToasts = toasts.watch(source => {
+  stopToasts = toasts.watch((source, reason) => {
     if (!cfg.toasts) return;
-    recordEvent(source, 'Windows 데스크탑 알림 감지');
-    notify({ source, reason: 'question' });
+    if (source === 'codex' && !cfg.codexToast) return;
+    recordEvent(source, `Windows 알림 감지 (${reason})`);
+    notify({ source, reason });
   });
 
   if (!cfg.firstRunDone && !process.env.MASCOT_HEADLESS_TEST) {

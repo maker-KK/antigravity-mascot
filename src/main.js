@@ -111,8 +111,8 @@ const APP_TARGETS = {
     fallbackExe: () => '',
   },
   codex: {
-    exes: ['codex.exe'],
-    titleRe: /\bcodex\b/i,
+    exes: ['chatgpt.exe', 'codex.exe'],
+    titleRe: /\b(codex|chatgpt)\b/i,
     aumid: 'OpenAI.Codex_2p2nqsd0c76g0!App',
     fallbackExe: () => '',
   },
@@ -134,6 +134,11 @@ let stopToasts = null;
 let activeAlert = null; // { source, reason } | null
 let lastShownSource = 'antigravity';
 let pendingStatusReply = null;
+let lastFocusResult = null;
+let overlayHitboxes = null; // { mascot, bubble } in CSS px
+let cursorOverOverlay = false;
+let cursorPollTimer = null;
+const dismissCooldownUntil = { antigravity: 0, claude: 0, codex: 0, dsh: 0 };
 const recentEvents = [];
 
 const fgActive = { antigravity: false, claude: false, codex: false, dsh: false };
@@ -237,16 +242,61 @@ function createOverlayWindow() {
 function showOverlay() {
   if (!overlayWin || overlayWin.isDestroyed()) return;
   overlayWin.setBounds(calcOverlayBounds());
+  cursorOverOverlay = false;
   overlayWin.setIgnoreMouseEvents(true, { forward: true });
   if (!overlayWin.isVisible()) overlayWin.showInactive();
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   overlayWin.moveTop();
+  startCursorPoll();
+}
+
+function pointInRect(px, py, r, pad) {
+  if (!r || r.width <= 0 || r.height <= 0) return false;
+  return px >= r.left - pad && px <= r.right + pad && py >= r.top - pad && py <= r.bottom + pad;
+}
+
+// Native Win32 cursor polling (40ms while overlay is visible) completely eliminates
+// Electron's flaky Windows setIgnoreMouseEvents({ forward: true }) missed-click bug!
+function pollCursorOverOverlay() {
+  if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) {
+    stopCursorPoll();
+    return;
+  }
+  if (!overlayHitboxes) return;
+  try {
+    const pt = screen.getCursorScreenPoint();
+    const b = overlayWin.getBounds();
+    const z = curScale();
+    const cx = (pt.x - b.x) / z;
+    const cy = (pt.y - b.y) / z;
+    const over = pointInRect(cx, cy, overlayHitboxes.mascot, 14) ||
+      pointInRect(cx, cy, overlayHitboxes.bubble, 10);
+    if (over !== cursorOverOverlay) {
+      cursorOverOverlay = over;
+      overlayWin.setIgnoreMouseEvents(!over, { forward: true });
+      overlayWin.webContents.send('hover', over);
+    }
+  } catch {}
+}
+
+function startCursorPoll() {
+  if (cursorPollTimer) return;
+  cursorPollTimer = setInterval(pollCursorOverOverlay, 40);
+}
+
+function stopCursorPoll() {
+  if (cursorPollTimer) {
+    clearInterval(cursorPollTimer);
+    cursorPollTimer = null;
+  }
+  cursorOverOverlay = false;
 }
 
 function notify({ source = 'antigravity', reason = 'complete', stage = 0, force = false } = {}) {
   if (!overlayWin || overlayWin.isDestroyed()) return false;
   const src = normalizeSource(source);
   if (!force) {
+    if (Date.now() < (dismissCooldownUntil[src] || 0)) return false;
     if (fgActive[src]) return false; // User is already looking at that app!
     if (activeAlert && activeAlert.source === src) return false;
   }
@@ -259,9 +309,14 @@ function notify({ source = 'antigravity', reason = 'complete', stage = 0, force 
 }
 
 function dismiss(onlySource = null) {
-  if (!activeAlert || !overlayWin || overlayWin.isDestroyed()) return;
-  if (onlySource && activeAlert.source !== onlySource) return;
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  if (onlySource && activeAlert && activeAlert.source !== onlySource) return;
+  if (activeAlert) {
+    dismissCooldownUntil[activeAlert.source] = Date.now() + 4000;
+  }
   activeAlert = null;
+  cursorOverOverlay = false;
+  overlayWin.setIgnoreMouseEvents(true, { forward: true });
   overlayWin.webContents.send('leave');
   broadcastState();
 }
@@ -361,31 +416,40 @@ function focusTarget(source) {
     try {
       // 1. Prefer last known real window if still alive
       let h = w32.alive(lastHwnd[src]) ? lastHwnd[src] : 0;
+      let pickedVia = h ? 'lastHwnd' : '';
 
       // 2. Otherwise find the highest-scored real app window by executable name
       if (!h) {
         const byExe = w32.windowsOf(spec.exes, { visibleOnly: true, realAppOnly: true });
-        if (byExe.length) h = byExe[0].hwnd;
+        if (byExe.length) {
+          h = byExe[0].hwnd;
+          pickedVia = `exe:${byExe[0].exe}`;
+        }
       }
 
       // 3. Otherwise search non-browser windows matching app title
       if (!h) {
         const byTitle = w32.windowsMatching(w => matchesApp(w, src), { visibleOnly: true, realAppOnly: true });
-        if (byTitle.length) h = byTitle[0].hwnd;
+        if (byTitle.length) {
+          h = byTitle[0].hwnd;
+          pickedVia = `title:${byTitle[0].exe}`;
+        }
       }
 
       if (h) {
         activated = w32.activate(h);
+        lastFocusResult = { source: src, method: pickedVia, hwnd: h, ok: activated, at: new Date().toTimeString().slice(0, 8) };
         if (activated) return true;
       }
     } catch (e) {
+      lastFocusResult = { source: src, method: 'win32-error', error: e.message, at: new Date().toTimeString().slice(0, 8) };
       console.error('[focusTarget:win32]', src, e.message);
     }
   }
 
   // 4. App may be closed to system tray or MSIX-packaged (WindowsApps cannot be spawned directly!)
-  // Launching via shell:AppsFolder\<AUMID> activates & restores MSIX/Electron single-instance apps reliably!
   if (spec.aumid && launchViaAumid(spec.aumid)) {
+    lastFocusResult = { source: src, method: `aumid:${spec.aumid}`, ok: true, at: new Date().toTimeString().slice(0, 8) };
     return true;
   }
 
@@ -394,12 +458,14 @@ function focusTarget(source) {
   if (exe && !/\\WindowsApps\\/i.test(exe) && fs.existsSync(exe)) {
     try {
       spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+      lastFocusResult = { source: src, method: `spawn:${path.basename(exe)}`, ok: true, at: new Date().toTimeString().slice(0, 8) };
       return true;
     } catch {}
   }
 
   if (spec.protocol) {
     shell.openExternal(spec.protocol).catch(() => {});
+    lastFocusResult = { source: src, method: `protocol:${spec.protocol}`, ok: true, at: new Date().toTimeString().slice(0, 8) };
     return true;
   }
 
@@ -644,6 +710,8 @@ function handleStatusRequest(res) {
   };
   const base = {
     ...getFullState(),
+    w32Loaded: !!w32,
+    lastFocusResult,
     windowVisible: !!overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible(),
     bounds: overlayWin && !overlayWin.isDestroyed() ? overlayWin.getBounds() : null,
   };
@@ -788,12 +856,19 @@ function createTray() {
 // ---------- IPC Handlers ----------
 ipcMain.on('mascot:mouse', (_e, over) => {
   if (overlayWin && !overlayWin.isDestroyed()) {
+    cursorOverOverlay = !!over;
     overlayWin.setIgnoreMouseEvents(!over, { forward: true });
   }
 });
 
+ipcMain.on('mascot:hitboxes', (_e, boxes) => {
+  overlayHitboxes = boxes || null;
+});
+
 ipcMain.on('mascot:idle', () => {
   if (activeAlert || !overlayWin || overlayWin.isDestroyed()) return;
+  stopCursorPoll();
+  overlayHitboxes = null;
   overlayWin.setIgnoreMouseEvents(true, { forward: true });
   overlayWin.hide();
 });
@@ -804,11 +879,26 @@ ipcMain.on('mascot:clicked', (_e, rendererSource) => {
   const target = normalizeSource(
     rendererSource || (activeAlert && activeAlert.source) || lastShownSource
   );
+  dismissCooldownUntil[target] = Date.now() + 4000;
   activeAlert = null;
+  stopCursorPoll();
   if (overlayWin && !overlayWin.isDestroyed()) {
     overlayWin.setIgnoreMouseEvents(true, { forward: true });
   }
   focusTarget(target);
+  broadcastState();
+});
+
+ipcMain.on('mascot:dismissOnly', (_e, rendererSource) => {
+  const target = normalizeSource(
+    rendererSource || (activeAlert && activeAlert.source) || lastShownSource
+  );
+  dismissCooldownUntil[target] = Date.now() + 4000;
+  activeAlert = null;
+  stopCursorPoll();
+  if (overlayWin && !overlayWin.isDestroyed()) {
+    overlayWin.setIgnoreMouseEvents(true, { forward: true });
+  }
   broadcastState();
 });
 
@@ -866,10 +956,11 @@ app.whenReady().then(() => {
   if (cfg.autostart) applyAutostart(true);
   setInterval(pollForeground, 300);
 
-  stopToasts = toasts.watch((source, reason) => {
+  stopToasts = toasts.watch((source, reason, title) => {
     if (!cfg.toasts) return;
     if (source === 'codex' && !cfg.codexToast) return;
-    recordEvent(source, `Windows 알림 감지 (${reason})`);
+    const tag = title ? `${title} · ${reason}` : reason;
+    recordEvent(source, `Windows 알림 감지 (${tag})`);
     notify({ source, reason });
   });
 

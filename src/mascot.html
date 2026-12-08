@@ -20,7 +20,6 @@
     position: fixed;
     inset: 0;
     overflow: hidden;
-    pointer-events: none;
   }
 
   .mascot {
@@ -51,10 +50,10 @@
     100% { transform: rotate(-10deg) translateY(-3px) scale(1.02, 0.98); }
   }
 
-  /* Hover delight: pauses & puffs up happily waiting for click! */
+  /* Hover delight: pauses in place (no upward jump away from cursor!) waiting for click! */
   .mascot.hovered .rig {
     animation: none !important;
-    transform: translateY(-6px) scale(1.07) rotate(-2deg) !important;
+    transform: scale(1.05) rotate(-1.5deg) !important;
   }
 
   .rig.hop {
@@ -477,9 +476,26 @@ let lvl = 0;
 let lastPhrase = '';
 let x = 0;
 let busy = false;
-let hoverCount = 0;
 let hoverPaused = false;
+let clickHandledAt = 0;
+let lastHitboxSentAt = 0;
 let eyesEl = null;
+
+function pushHitboxes(force = false) {
+  const now = performance.now();
+  if (!force && now - lastHitboxSentAt < 45) return;
+  lastHitboxSentAt = now;
+  if (!busy && x >= stageWidth()) {
+    api.hitboxes(null);
+    return;
+  }
+  const mr = mascot.getBoundingClientRect();
+  const br = bub.classList.contains('on') ? bub.getBoundingClientRect() : null;
+  api.hitboxes({
+    mascot: { left: mr.left, top: mr.top, right: mr.right, bottom: mr.bottom, width: mr.width, height: mr.height },
+    bubble: br ? { left: br.left, top: br.top, right: br.right, bottom: br.bottom, width: br.width, height: br.height } : null,
+  });
+}
 
 const stageWidth = () => stageEl.clientWidth;
 const langKey = () => (PHRASES[cfg.lang] ? cfg.lang : 'ko');
@@ -634,6 +650,8 @@ function place(transitionMs) {
     : 'none';
   mascot.style.transform = `translateX(${x}px)`;
   positionBubble();
+  pushHitboxes(transitionMs > 0);
+  if (transitionMs > 0) setTimeout(() => pushHitboxes(true), transitionMs + 30);
 }
 
 function pickPool() {
@@ -657,7 +675,8 @@ function say() {
   bub.classList.toggle('rage', lvl === 2);
   bub.classList.add('on', 'pop');
   positionBubble();
-  setTimeout(() => bub.classList.remove('pop'), 190);
+  pushHitboxes(true);
+  setTimeout(() => { bub.classList.remove('pop'); pushHitboxes(true); }, 190);
   mumble(line);
 }
 
@@ -806,13 +825,13 @@ async function runLoop(startStage = 0) {
 
 function resetVisuals() {
   runId++;
-  hoverCount = 0;
   hoverPaused = false;
   bub.classList.remove('on', 'pop', 'rage');
   mascot.classList.remove('walk', 'fist', 'mad1', 'mad2', 'talking', 'wave', 'shake', 'look', 'hovered', 'happy-eyes');
   rig.classList.remove('float', 'hop');
   if (eyesEl) eyesEl.style.transform = '';
   lvl = 0;
+  api.hitboxes(null);
   api.ping(false);
 }
 
@@ -847,24 +866,26 @@ function startAlert(payload = {}) {
   runLoop(Number(payload.stage) || 0);
 }
 
-// Unified hover tracking across BOTH mascot and speech bubble so mouse never slips!
-function onHoverEnter() {
-  hoverCount++;
-  hoverPaused = true;
-  mascot.classList.add('hovered');
-  api.mouse(true);
-}
-function onHoverLeave() {
-  hoverCount = Math.max(0, hoverCount - 1);
-  if (hoverCount === 0) {
-    hoverPaused = false;
-    mascot.classList.remove('hovered');
-    api.mouse(false);
-  }
+function setHoverState(over) {
+  hoverPaused = !!over;
+  mascot.classList.toggle('hovered', !!over);
 }
 
 function activateFromClick(e) {
+  const now = performance.now();
+  if (now - clickHandledAt < 350) return;
+  if (e && typeof e.button === 'number' && e.button === 2) {
+    // Right-click quietly dismisses mascot without changing active window
+    e.preventDefault();
+    clickHandledAt = now;
+    sfxBye();
+    api.mouse(false);
+    api.dismissOnly(curSource);
+    leaveSmoothly();
+    return;
+  }
   if (e && typeof e.button === 'number' && e.button !== 0) return;
+  clickHandledAt = now;
   const target = curSource;
   sfxClick();
   api.mouse(false);
@@ -872,13 +893,18 @@ function activateFromClick(e) {
   leaveSmoothly();
 }
 
-// Fire immediately on pointerdown so moving animations NEVER cause missed clicks!
+// Listen on BOTH pointerdown and click (+ right-click contextmenu) so clicks NEVER miss!
 mascot.addEventListener('pointerdown', activateFromClick);
 bub.addEventListener('pointerdown', activateFromClick);
-mascot.addEventListener('mouseenter', onHoverEnter);
-mascot.addEventListener('mouseleave', onHoverLeave);
-bub.addEventListener('mouseenter', onHoverEnter);
-bub.addEventListener('mouseleave', onHoverLeave);
+mascot.addEventListener('click', activateFromClick);
+bub.addEventListener('click', activateFromClick);
+mascot.addEventListener('contextmenu', e => { e.preventDefault(); activateFromClick({ button: 2, preventDefault() {} }); });
+bub.addEventListener('contextmenu', e => { e.preventDefault(); activateFromClick({ button: 2, preventDefault() {} }); });
+
+// Keep hitbox synced periodically during CSS transitions & animations
+setInterval(() => { if (busy) pushHitboxes(true); }, 180);
+
+api.on('hover', setHoverState);
 
 window.addEventListener('resize', () => {
   if (!busy && x >= stageWidth() - 5) {

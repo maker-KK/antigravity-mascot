@@ -3,7 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   // Mascot overlay IPC
   mouse: over => ipcRenderer.send('mascot:mouse', !!over),
+  hitboxes: boxes => ipcRenderer.send('mascot:hitboxes', boxes),
   clicked: source => ipcRenderer.send('mascot:clicked', source || ''),
+  dismissOnly: source => ipcRenderer.send('mascot:dismissOnly', source || ''),
   idle: () => ipcRenderer.send('mascot:idle'),
   ping: on => ipcRenderer.send('mascot:ping', !!on),
   reportStatus: data => ipcRenderer.send('mascot:status', data),
@@ -17,7 +19,7 @@ contextBridge.exposeInMainWorld('api', {
 
   // Subscriptions
   on: (channel, fn) => {
-    const allowed = ['notify', 'leave', 'config', 'status', 'stateChanged'];
+    const allowed = ['notify', 'leave', 'config', 'status', 'stateChanged', 'hover'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_event, payload) => fn(payload));
   },

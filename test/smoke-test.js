@@ -92,7 +92,8 @@ async function main() {
   assert.strictEqual(toasts.classifySource('Claude_pzs8sxrjxfjjc!Claude'), 'claude');
   assert.strictEqual(toasts.classifySource('electron.app.Antigravity'), 'antigravity');
   assert.strictEqual(toasts.classifyReason('<text>진행해도 될까요?</text>', 'codex'), 'question');
-  assert.strictEqual(toasts.classifyReason('<text>작업 완료했습니다.</text>', 'codex'), 'complete');
+  assert.strictEqual(toasts.classifyReason('<text>CJBS Frontend</text><text>회귀 테스트는 확인하는 검사입니다. 완료했습니다.</text>', 'codex'), 'complete');
+  assert.strictEqual(toasts.extractTitle('<text>CJBS Frontend</text><text>본문</text>'), 'CJBS Frontend');
   console.log('   OK: Codex hooks & toast XML classification verified');
 
   console.log('4) Testing DSH Cordis bundle & cordis.patch.yml injection/removal...');

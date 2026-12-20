@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Antigravity Mascot</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <style>
   html, body {
     margin: 0;
@@ -26,146 +26,153 @@
     position: absolute;
     left: 0;
     bottom: 0;
-    width: 146px;
-    height: 142px;
+    width: 156px;
+    height: 156px;
     cursor: pointer;
     pointer-events: auto;
     will-change: transform;
   }
 
   .rig {
-    width: 146px;
-    height: 142px;
+    width: 156px;
+    height: 156px;
+    transform-origin: 50% 94%;
+    transition: transform 0.22s cubic-bezier(0.22, 1.28, 0.36, 1);
+  }
+
+  .sprite-rig {
+    position: relative;
+    width: 100%;
+    height: 100%;
     transform-origin: 50% 92%;
-    transition: transform 0.24s cubic-bezier(0.22, 1.28, 0.36, 1);
+    will-change: transform;
+    transition: transform 0.16s cubic-bezier(0.22, 1.28, 0.36, 1);
   }
 
-  /* Gentle zero-G / bouncy peeking sway */
-  .rig.float {
-    animation: gentleBob 2.0s ease-in-out infinite alternate;
-  }
-  @keyframes gentleBob {
-    0%   { transform: rotate(-9deg) translateY(0px) scale(1, 1); }
-    50%  { transform: rotate(-6deg) translateY(-7px) scale(0.98, 1.03); }
-    100% { transform: rotate(-10deg) translateY(-3px) scale(1.02, 0.98); }
+  .sprite-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.36));
+    transition: opacity 0.16s ease, filter 0.25s ease;
   }
 
-  /* Hover delight: pauses in place (no upward jump away from cursor!) waiting for click! */
+  .sprite-happy { opacity: 1; }
+  .sprite-angry { opacity: 0; }
+
+  /* Swap cleanly to Nano Banana 3 pouty/angry pose on Stage 1 (grumpy) & Stage 2 (angry) */
+  .mascot.mad1 .sprite-happy,
+  .mascot.mad2 .sprite-happy {
+    opacity: 0;
+  }
+  .mascot.mad1 .sprite-angry,
+  .mascot.mad2 .sprite-angry {
+    opacity: 1;
+  }
+  .mascot.mad2 .sprite-angry {
+    filter: drop-shadow(0 5px 10px rgba(220, 38, 38, 0.48)) saturate(1.08);
+  }
+
+  /* Hover delight: pauses cleanly under cursor & lights up happy expression! */
   .mascot.hovered .rig {
     animation: none !important;
-    transform: scale(1.05) rotate(-1.5deg) !important;
+    transform: scale(1.06) rotate(-1.5deg) !important;
+  }
+  .mascot.hovered .sprite-rig {
+    animation: none !important;
+  }
+  .mascot.hovered .sprite-happy,
+  .mascot.happy-eyes .sprite-happy {
+    opacity: 1 !important;
+    filter: drop-shadow(0 6px 12px var(--glow, rgba(56, 189, 248, 0.42)));
+  }
+  .mascot.hovered .sprite-angry,
+  .mascot.happy-eyes .sprite-angry {
+    opacity: 0 !important;
+  }
+
+  /* Directional flip when marching left-to-right across the taskbar */
+  .mascot.facing-right .sprite-img {
+    scale: -1 1;
+  }
+
+  /* Gentle zero-G / bouncy peeking breath */
+  .rig.float {
+    animation: gentleBob 2.1s ease-in-out infinite alternate;
+  }
+  @keyframes gentleBob {
+    0%   { transform: rotate(-6deg) translateY(0px) scale(1, 1); }
+    50%  { transform: rotate(-3deg) translateY(-6px) scale(0.985, 1.025); }
+    100% { transform: rotate(-7deg) translateY(-2px) scale(1.015, 0.985); }
   }
 
   .rig.hop {
     transform: translateY(-16px) scale(0.95, 1.07) !important;
   }
   .rig.float.hop {
-    transform: rotate(-13deg) translateY(-16px) scale(0.96, 1.06) !important;
+    transform: rotate(-10deg) translateY(-16px) scale(0.95, 1.07) !important;
   }
 
-  .mascot svg {
-    overflow: visible;
+  /* Talking syllable squish-bounce synced with synth voice */
+  .mascot.talking:not(.hovered) .sprite-rig {
+    transform: translateY(-4px) scale(1.03, 0.96);
   }
 
-  /* Apply fill-box origin ONLY to clean wrapper groups (never on shapes with SVG transform attrs!) */
-  .prop-anim, .arm-l, .arm-r, .leg-a, .leg-b, .cape, .eyes-wrap, .eyes-open {
-    transform-box: fill-box;
-    transform-origin: center;
+  /* Cheerful wave tilt gesture */
+  .wave:not(.hovered) .sprite-rig {
+    animation: waveRock 0.24s 5 alternate ease-in-out;
+  }
+  @keyframes waveRock {
+    0%   { transform: rotate(-6deg) translateY(-2px) scale(0.99, 1.02); }
+    100% { transform: rotate(6deg) translateY(-5px) scale(1.02, 0.98); }
   }
 
-  .mascot svg * {
-    transition: opacity 0.2s ease, filter 0.35s ease;
+  /* Curious lean-in */
+  .look:not(.hovered) .sprite-rig {
+    transform: translateX(-6px) rotate(-5deg) scale(1.02);
   }
 
-  /* Orbiting signature prop animation (Gemini Star / Claude Spark / Codex >_ / DSH Water Spout) */
-  .prop-anim {
-    animation: propFloat 1.8s ease-in-out infinite alternate;
+  /* Energetic angry waddle-march across the taskbar */
+  .walk:not(.hovered) .sprite-rig {
+    animation: marchWaddle 0.26s infinite alternate ease-in-out;
   }
-  @keyframes propFloat {
-    from { transform: translateY(0px) rotate(-4deg) scale(0.96); }
-    to   { transform: translateY(-5px) rotate(6deg) scale(1.05); }
-  }
-
-  .cape {
-    animation: capeFlutter 1.4s ease-in-out infinite alternate;
-  }
-  @keyframes capeFlutter {
-    from { transform: rotate(-3deg); }
-    to   { transform: rotate(4deg); }
+  @keyframes marchWaddle {
+    0%   { transform: translateY(0px) rotate(-5.5deg) scale(1.03, 0.96); }
+    50%  { transform: translateY(-7px) rotate(0deg) scale(0.97, 1.04); }
+    100% { transform: translateY(0px) rotate(5.5deg) scale(1.03, 0.96); }
   }
 
-  /* Limb animations */
-  .wave .arm-l {
-    animation: waveArm 0.19s 6 alternate ease-in-out;
+  /* Snappy horizontal anger shake (uses independent `translate` so it layers cleanly!) */
+  .shake .sprite-rig {
+    animation: shakeRig 0.055s 8 alternate;
   }
-  .fist .arm-l {
-    animation: fistPump 0.16s infinite alternate ease-in-out;
-  }
-  .fist .arm-r {
-    animation: fistPump 0.16s infinite alternate-reverse ease-in-out;
-  }
-  @keyframes waveArm {
-    to { transform: translateY(-11px) rotate(-24deg); }
-  }
-  @keyframes fistPump {
-    to { transform: translateY(-9px) rotate(-18deg); }
-  }
-
-  .walk .leg-a { animation: stepLeg 0.18s infinite alternate; }
-  .walk .leg-b { animation: stepLeg 0.18s infinite alternate-reverse; }
-  .walk svg { animation: marchSquish 0.18s infinite alternate; }
-  @keyframes stepLeg { to { transform: translateY(-6px); } }
-  @keyframes marchSquish {
-    from { transform: translateY(0px) scale(1.02, 0.98); }
-    to   { transform: translateY(-3.5px) scale(0.98, 1.03); }
-  }
-
-  .shake svg { animation: shakeRig 0.06s 8 alternate; }
   @keyframes shakeRig {
     from { translate: -4px 0; }
     to   { translate: 4px 0; }
   }
 
-  /* Eye & Expression States */
-  .blink .eyes-open { transform: scaleY(0.1); }
-  .look .eyes-wrap { transform: translateX(-4px); }
-  .eyes-wrap, .eyes-open { transition: transform 0.12s ease !important; }
-
-  .eyes-happy { opacity: 0; }
-  .mascot.hovered .eyes-open,
-  .mascot.happy-eyes .eyes-open { opacity: 0 !important; }
-  .mascot.hovered .eyes-happy,
-  .mascot.happy-eyes .eyes-happy { opacity: 1 !important; }
-
-  .brow-grumpy, .brow-angry, .mouth-closed, .mouth-open { opacity: 0; }
-  .mad1 .brow-grumpy { opacity: 1; }
-  .mad1 .tear { opacity: 0.9 !important; }
-  .mad2 .brow-angry { opacity: 1; }
-  .mad2 .mood-tint { filter: saturate(1.22) drop-shadow(0 0 6px rgba(239, 68, 68, 0.35)); }
-
-  .mascot:not(.mad1):not(.mad2) .m-happy { opacity: 1; }
-  .mascot.mad1 .m-flat { opacity: 1; }
-  .mascot.mad2 .m-frown { opacity: 1; }
-
-  .mascot.talking .mouth-closed { opacity: 0 !important; }
-  .mascot.talking .mouth-open { opacity: 1 !important; }
-
   /* Floating Emote Particles: Love Heart on hover, Sweatdrop on grumpy, Anger Vein & Steam on rage */
   .emote-heart {
     position: absolute;
     top: -4px;
-    left: 60px;
-    font-size: 20px;
+    left: 66px;
+    font-size: 21px;
     line-height: 1;
     opacity: 0;
     pointer-events: none;
     transform: translateY(8px) scale(0.5);
-    transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.22, 1.4, 0.36, 1);
+    transition: opacity 0.18s ease, transform 0.26s cubic-bezier(0.22, 1.4, 0.36, 1);
+    z-index: 5;
   }
   .mascot.hovered .emote-heart {
     opacity: 1;
-    transform: translateY(-8px) scale(1.1);
-    animation: heartFloat 0.9s ease-in-out infinite alternate;
+    transform: translateY(-8px) scale(1.12);
+    animation: heartFloat 0.85s ease-in-out infinite alternate;
   }
   @keyframes heartFloat {
     from { transform: translateY(-6px) scale(1.05); }
@@ -174,35 +181,37 @@
 
   .emote-sweat {
     position: absolute;
-    top: 22px;
+    top: 20px;
     right: 16px;
-    width: 11px;
-    height: 16px;
+    width: 12px;
+    height: 17px;
     opacity: 0;
     pointer-events: none;
+    z-index: 5;
   }
-  .mad1 .emote-sweat {
+  .mad1:not(.hovered) .emote-sweat {
     opacity: 1;
-    animation: sweatDrop 1.4s ease-in-out infinite;
+    animation: sweatDrop 1.35s ease-in-out infinite;
   }
   @keyframes sweatDrop {
     0%   { transform: translateY(-3px) scale(0.9); opacity: 0.95; }
-    70%  { transform: translateY(7px) scale(1); opacity: 0.95; }
-    100% { transform: translateY(10px) scale(0.8); opacity: 0; }
+    70%  { transform: translateY(8px) scale(1); opacity: 0.95; }
+    100% { transform: translateY(11px) scale(0.8); opacity: 0; }
   }
 
   .emote-anger {
     position: absolute;
-    top: 12px;
-    right: 18px;
-    width: 22px;
-    height: 22px;
+    top: 10px;
+    right: 14px;
+    width: 24px;
+    height: 24px;
     opacity: 0;
     pointer-events: none;
+    z-index: 5;
   }
-  .mad2 .emote-anger {
+  .mad2:not(.hovered) .emote-anger {
     opacity: 1;
-    animation: angerPulse 0.45s ease-in-out infinite alternate;
+    animation: angerPulse 0.42s ease-in-out infinite alternate;
   }
   @keyframes angerPulse {
     from { transform: scale(0.9) rotate(-6deg); }
@@ -211,18 +220,19 @@
 
   .puff {
     position: absolute;
-    width: 11px;
-    height: 11px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
     background: #FFF1F2;
-    box-shadow: 0 2px 6px rgba(225, 29, 72, 0.25);
+    box-shadow: 0 2px 6px rgba(225, 29, 72, 0.28);
     opacity: 0;
     pointer-events: none;
+    z-index: 4;
   }
-  .puff.p1 { top: 4px; left: 38px; }
-  .puff.p2 { top: 4px; left: 94px; animation-delay: 0.42s !important; }
-  .mad2 .puff {
-    animation: steamUp 0.85s ease-out infinite;
+  .puff.p1 { top: 4px; left: 40px; }
+  .puff.p2 { top: 4px; left: 102px; animation-delay: 0.4s !important; }
+  .mad2:not(.hovered) .puff {
+    animation: steamUp 0.82s ease-out infinite;
   }
   @keyframes steamUp {
     0%   { opacity: 0.95; transform: translateY(0) scale(0.75); }
@@ -232,14 +242,15 @@
   /* Clickable Plump Cloud Speech Bubble */
   .bubble {
     position: absolute;
-    bottom: 152px;
+    bottom: 172px;
     left: 0;
+    z-index: 10;
     display: inline-flex;
     align-items: center;
     gap: 8px;
     background: rgba(15, 23, 42, 0.95);
     color: #F8FAFC;
-    border: 1.5px solid rgba(148, 163, 184, 0.32);
+    border: 1.5px solid rgba(148, 163, 184, 0.34);
     font-size: 13.5px;
     font-weight: 600;
     line-height: 1.35;
@@ -247,7 +258,7 @@
     padding: 9px 14px;
     border-radius: 18px;
     opacity: 0;
-    transform: translateY(8px) scale(0.75);
+    transform: translateY(8px) scale(0.76);
     transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.24s cubic-bezier(0.22, 1.32, 0.36, 1), border-color 0.2s ease;
     pointer-events: none;
     cursor: pointer;
@@ -287,7 +298,7 @@
     font-weight: 600;
     color: #94A3B8;
     margin-left: 2px;
-    opacity: 0.85;
+    opacity: 0.9;
   }
   .bubble.rage .click-hint {
     color: #FECACA;
@@ -308,7 +319,7 @@
     <div class="emote-heart" aria-hidden="true">💖</div>
     <svg class="emote-sweat" viewBox="0 0 16 22" aria-hidden="true">
       <path d="M8 1 C8 1 15 10 15 15 A7 7 0 1 1 1 15 C1 10 8 1 8 1 Z" fill="#7DD3FC" stroke="#0284C7" stroke-width="1.5"/>
-      <ellipse cx="5.5" cy="14" rx="1.6" ry="2.6" fill="#FFFFFF" opacity="0.8"/>
+      <ellipse cx="5.5" cy="14" rx="1.6" ry="2.6" fill="#FFFFFF" opacity="0.85"/>
     </svg>
     <svg class="emote-anger" viewBox="0 0 28 28" aria-hidden="true">
       <g fill="none" stroke="#EF4444" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
@@ -334,6 +345,12 @@ const bubText = $('bubText');
 const bubHint = $('bubHint');
 
 const CHARS = window.MASCOT_CHARACTERS;
+
+// Preload all 8 Nano Banana 3 PNG sprites so pose switching is instant and zero-flicker
+Object.values(CHARS).forEach(ch => {
+  const i1 = new Image(); i1.src = ch.happySrc;
+  const i2 = new Image(); i2.src = ch.angrySrc;
+});
 
 const PHRASES = {
   ko: {
@@ -361,22 +378,22 @@ const PHRASES = {
     },
     claude: {
       question: [
-        '저기요~ 클로가 따뜻한 질문을 가져왔어요 🐻🧡',
+        '저기요~ 클로가 따뜻한 질문을 가져왔어요 🧡',
         '똑똑! Claude가 답변을 기다리고 있어요 ✨',
-        '잠깐만요! Claude 창에서 확인이 필요해요 🍯',
+        '잠깐만요! Claude 창에서 확인이 필요해요 🐾',
       ],
       permission: [
         '클로 대기 중! Claude 권한 승인해 주실래요? 🧡',
-        '똑똑! 이 작업 진행해도 될까요? (Claude) 🐻',
+        '똑똑! 이 작업 진행해도 될까요? (Claude) 🐾',
         '승인 도장 꾹 눌러주시면 바로 이어갈게요 ✨',
       ],
       complete: [
-        'Claude가 정성껏 답변을 마쳤어요 🐻✨',
-        '딩동~ Claude 작업 완료! 확인해 보세요 🧡',
+        'Claude가 정성껏 답변을 마쳤어요 🧡✨',
+        '딩동~ Claude 작업 완료! 확인해 보세요 🐾',
         '차 한 잔처럼 깔끔하게 끝냈어요! 봐주세요 ☕',
       ],
       error: [
-        '앗! Claude가 잠깐 멈췄어요! 확인해 주세요 🐻',
+        '앗! Claude가 잠깐 멈췄어요! 확인해 주세요 🐾',
       ],
     },
     codex: {
@@ -440,9 +457,9 @@ const PHRASES = {
       error: ['Mayday! Antigravity paused on an issue ⚠️'],
     },
     claude: {
-      question: ['Hey! Chlo says Claude has a question 🐻🧡', 'Knock knock! Claude is waiting for you ✨'],
-      permission: ['Claude needs your approval to continue 🧡', 'Quick green light needed in Claude 🐻'],
-      complete: ['Claude wrapped up its reply! Come take a look ✨', 'All cozy and done in Claude 🐻🧡'],
+      question: ['Hey! Chlo says Claude has a question 🧡', 'Knock knock! Claude is waiting for you ✨'],
+      permission: ['Claude needs your approval to continue 🧡', 'Quick green light needed in Claude 🐾'],
+      complete: ['Claude wrapped up its reply! Come take a look ✨', 'All cozy and done in Claude 🧡'],
       error: ['Heads up! Claude paused and needs a look ⚠️'],
     },
     codex: {
@@ -479,11 +496,13 @@ let busy = false;
 let hoverPaused = false;
 let clickHandledAt = 0;
 let lastHitboxSentAt = 0;
-let eyesEl = null;
+
+const stageWidth = () => stageEl.clientWidth;
+const langKey = () => (PHRASES[cfg.lang] ? cfg.lang : 'ko');
 
 function pushHitboxes(force = false) {
   const now = performance.now();
-  if (!force && now - lastHitboxSentAt < 45) return;
+  if (!force && now - lastHitboxSentAt < 35) return;
   lastHitboxSentAt = now;
   if (!busy && x >= stageWidth()) {
     api.hitboxes(null);
@@ -497,13 +516,9 @@ function pushHitboxes(force = false) {
   });
 }
 
-const stageWidth = () => stageEl.clientWidth;
-const langKey = () => (PHRASES[cfg.lang] ? cfg.lang : 'ko');
-
 function renderCharacter(source) {
   const ch = CHARS[source] || CHARS.antigravity;
-  rig.innerHTML = ch.svg(ch.id);
-  eyesEl = rig.querySelector('.eyes-wrap');
+  rig.innerHTML = ch.render();
 }
 
 function applySourceTheme(source, reason) {
@@ -511,6 +526,7 @@ function applySourceTheme(source, reason) {
   curSource = ch.id;
   curReason = reason || 'complete';
   mascot.dataset.source = curSource;
+  mascot.style.setProperty('--glow', ch.glowColor || 'rgba(56, 189, 248, 0.36)');
   renderCharacter(curSource);
 
   const isKo = langKey() === 'ko';
@@ -521,8 +537,8 @@ function applySourceTheme(source, reason) {
   bub.style.borderColor = ch.badgeBorder;
 
   const tip = isKo
-    ? `클릭하면 ${ch.appLabel} 창이 바로 열립니다`
-    : `Click to bring ${ch.appLabel} to front`;
+    ? `클릭하면 ${ch.appLabel} 창이 바로 열립니다 (우클릭: 숨기기)`
+    : `Click to bring ${ch.appLabel} to front (Right-click: hide)`;
   mascot.title = tip;
   bub.title = tip;
   bubHint.textContent = isKo ? '클릭 ↗' : 'Open ↗';
@@ -641,7 +657,7 @@ function hop() {
 function positionBubble() {
   const w = bub.offsetWidth;
   const W = stageWidth();
-  bub.style.left = Math.max(10, Math.min(x + 73 - w / 2, W - w - 10)) + 'px';
+  bub.style.left = Math.max(10, Math.min(x + 78 - w / 2, W - w - 10)) + 'px';
 }
 
 function place(transitionMs) {
@@ -688,13 +704,13 @@ function setMood(newLvl) {
 
 const PEEK_GESTURES = [
   [
-    () => { flashClass(mascot, 'wave', 1250); flashClass(mascot, 'happy-eyes', 850); },
+    () => { flashClass(mascot, 'wave', 1200); flashClass(mascot, 'happy-eyes', 850); },
     () => flashClass(mascot, 'look', 850),
     hop,
   ],
   [
     () => flashClass(mascot, 'shake', 520),
-    () => flashClass(mascot, 'wave', 1100),
+    () => flashClass(mascot, 'wave', 1050),
     hop,
   ],
 ];
@@ -707,8 +723,9 @@ async function waitWhileHovered() {
 
 async function peekOnce(moodLvl) {
   setMood(moodLvl);
+  mascot.classList.remove('facing-right');
   rig.classList.add('float');
-  x = stageWidth() - 114;
+  x = stageWidth() - 152;
   place(520);
   sfxPop();
   await sleep(560);
@@ -721,7 +738,7 @@ async function peekOnce(moodLvl) {
   }
 
   bub.classList.remove('on');
-  x = stageWidth() + 18;
+  x = stageWidth() + 24;
   place(440);
   sfxBye();
   await sleep(480);
@@ -732,7 +749,7 @@ async function walkTo(targetX, speedPxPerSec) {
   let prev = await nextFrame();
   const dir = Math.sign(targetX - x);
   if (dir === 0) return;
-  if (eyesEl) eyesEl.style.transform = `translateX(${dir * 4}px)`;
+  mascot.classList.toggle('facing-right', dir > 0);
   while ((targetX - x) * dir > 0) {
     const now = await nextFrame();
     const dt = (now - prev) / 1000;
@@ -747,10 +764,11 @@ async function walkTo(targetX, speedPxPerSec) {
 async function rageWalk() {
   setMood(2);
   rig.classList.remove('float');
-  mascot.classList.add('walk', 'fist');
-  x = stageWidth() + 18;
+  mascot.classList.add('walk');
+  mascot.classList.remove('facing-right');
+  x = stageWidth() + 24;
   place(0);
-  await walkTo(stageWidth() - 175, 130);
+  await walkTo(stageWidth() - 185, 135);
 
   const endAt = performance.now() + 20000;
   let dir = -1;
@@ -772,15 +790,15 @@ async function rageWalk() {
     if (pause > 0) {
       pause -= dt;
     } else {
-      x += dir * 82 * dt;
-      if (x < 14) { x = 14; dir = 1; }
-      if (x > stageWidth() - 160) { x = stageWidth() - 160; dir = -1; }
-      if (eyesEl) eyesEl.style.transform = `translateX(${dir * 4}px)`;
+      x += dir * 84 * dt;
+      if (x < 12) { x = 12; dir = 1; }
+      if (x > stageWidth() - 168) { x = stageWidth() - 168; dir = -1; }
+      mascot.classList.toggle('facing-right', dir > 0);
     }
 
     if (now > nextShout) {
       pause = 0.62;
-      flashClass(mascot, 'shake', 540);
+      flashClass(mascot, 'shake', 520);
       sfxThump();
       say();
       hop();
@@ -790,9 +808,8 @@ async function rageWalk() {
   }
 
   bub.classList.remove('on');
-  await walkTo(stageWidth() + 18, 185);
-  mascot.classList.remove('walk', 'fist');
-  if (eyesEl) eyesEl.style.transform = '';
+  await walkTo(stageWidth() + 24, 190);
+  mascot.classList.remove('walk', 'facing-right');
   sfxBye();
 }
 
@@ -827,18 +844,24 @@ function resetVisuals() {
   runId++;
   hoverPaused = false;
   bub.classList.remove('on', 'pop', 'rage');
-  mascot.classList.remove('walk', 'fist', 'mad1', 'mad2', 'talking', 'wave', 'shake', 'look', 'hovered', 'happy-eyes');
+  mascot.classList.remove('walk', 'mad1', 'mad2', 'talking', 'wave', 'shake', 'look', 'hovered', 'happy-eyes', 'facing-right');
   rig.classList.remove('float', 'hop');
-  if (eyesEl) eyesEl.style.transform = '';
   lvl = 0;
   api.hitboxes(null);
   api.ping(false);
 }
 
-async function leaveSmoothly() {
+async function leaveSmoothly(opts = null) {
   const wasBusy = busy;
   busy = false;
   const visible = x < stageWidth();
+  if (opts && opts.clicked) {
+    const now = performance.now();
+    if (now - clickHandledAt > 350) {
+      clickHandledAt = now;
+      sfxClick();
+    }
+  }
   resetVisuals();
   const id = runId;
   const finish = () => { if (id === runId) api.idle(); };
@@ -849,10 +872,9 @@ async function leaveSmoothly() {
   if (visible) {
     mascot.classList.add('walk', 'happy-eyes');
     try {
-      await walkTo(stageWidth() + 20, 360);
+      await walkTo(stageWidth() + 26, 380);
     } catch {}
-    mascot.classList.remove('walk', 'happy-eyes');
-    if (eyesEl) eyesEl.style.transform = '';
+    mascot.classList.remove('walk', 'happy-eyes', 'facing-right');
     sfxBye();
   }
   finish();
@@ -861,7 +883,7 @@ async function leaveSmoothly() {
 function startAlert(payload = {}) {
   resetVisuals();
   applySourceTheme(payload.source || 'antigravity', payload.reason || 'complete');
-  x = stageWidth() + 18;
+  x = stageWidth() + 24;
   place(0);
   runLoop(Number(payload.stage) || 0);
 }
@@ -873,9 +895,8 @@ function setHoverState(over) {
 
 function activateFromClick(e) {
   const now = performance.now();
-  if (now - clickHandledAt < 350) return;
+  if (now - clickHandledAt < 380) return;
   if (e && typeof e.button === 'number' && e.button === 2) {
-    // Right-click quietly dismisses mascot without changing active window
     e.preventDefault();
     clickHandledAt = now;
     sfxBye();
@@ -893,7 +914,7 @@ function activateFromClick(e) {
   leaveSmoothly();
 }
 
-// Listen on BOTH pointerdown and click (+ right-click contextmenu) so clicks NEVER miss!
+// Listen on BOTH pointerdown and click (+ right-click contextmenu) in addition to main-process Win32 click polling!
 mascot.addEventListener('pointerdown', activateFromClick);
 bub.addEventListener('pointerdown', activateFromClick);
 mascot.addEventListener('click', activateFromClick);
@@ -901,22 +922,21 @@ bub.addEventListener('click', activateFromClick);
 mascot.addEventListener('contextmenu', e => { e.preventDefault(); activateFromClick({ button: 2, preventDefault() {} }); });
 bub.addEventListener('contextmenu', e => { e.preventDefault(); activateFromClick({ button: 2, preventDefault() {} }); });
 
-// Keep hitbox synced periodically during CSS transitions & animations
-setInterval(() => { if (busy) pushHitboxes(true); }, 180);
+// Keep hitbox synced tightly (80ms) during slide-ins and rage walks
+setInterval(() => { if (busy) pushHitboxes(true); }, 80);
 
 api.on('hover', setHoverState);
 
 window.addEventListener('resize', () => {
   if (!busy && x >= stageWidth() - 5) {
-    x = stageWidth() + 18;
+    x = stageWidth() + 24;
     place(0);
   }
 });
 
 applySourceTheme('antigravity', 'complete');
-x = stageWidth() + 18;
+x = stageWidth() + 24;
 place(0);
-setInterval(() => flashClass(mascot, 'blink', 140), 3200);
 
 api.on('notify', startAlert);
 api.on('leave', leaveSmoothly);

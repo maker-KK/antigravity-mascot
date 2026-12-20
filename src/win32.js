@@ -30,6 +30,8 @@ const SetForegroundWindow = user32.func('int __stdcall SetForegroundWindow(intpt
 const BringWindowToTop = user32.func('int __stdcall BringWindowToTop(intptr_t hWnd)');
 const SetActiveWindow = user32.func('intptr_t __stdcall SetActiveWindow(intptr_t hWnd)');
 const SetWindowPos = user32.func('int __stdcall SetWindowPos(intptr_t hWnd, intptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags)');
+const SwitchToThisWindow = user32.func('void __stdcall SwitchToThisWindow(intptr_t hWnd, int fAltTab)');
+const GetAsyncKeyState = user32.func('int16_t __stdcall GetAsyncKeyState(int vKey)');
 const AllowSetForegroundWindow = user32.func('int __stdcall AllowSetForegroundWindow(uint32_t dwProcessId)');
 const AttachThreadInput = user32.func('int __stdcall AttachThreadInput(uint32_t idAttach, uint32_t idAttachTo, int fAttach)');
 const GetWindow = user32.func('intptr_t __stdcall GetWindow(intptr_t hWnd, uint32_t cmd)');
@@ -54,7 +56,21 @@ const GW_OWNER = 4;
 const GWL_EXSTYLE = -20;
 const WS_EX_TOOLWINDOW = 0x00000080;
 const WS_EX_NOACTIVATE = 0x08000000;
+const VK_LBUTTON = 0x01;
+const VK_RBUTTON = 0x02;
 const VK_MENU = 0x12;
+
+function isLeftMouseDown() {
+  try { return (GetAsyncKeyState(VK_LBUTTON) & 0x8000) !== 0; } catch { return false; }
+}
+
+function isRightMouseDown() {
+  try { return (GetAsyncKeyState(VK_RBUTTON) & 0x8000) !== 0; } catch { return false; }
+}
+
+function isForegroundHwnd(hwnd) {
+  try { return !!hwnd && GetForegroundWindow() === hwnd; } catch { return false; }
+}
 const KEYEVENTF_KEYUP = 2;
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 const UOI_NAME = 2;
@@ -243,7 +259,8 @@ function activate(hwnd) {
     if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
     else ShowWindow(hwnd, SW_SHOW);
 
-    // Pulse TOPMOST -> NOTOPMOST to punch through Windows 11 z-order lock cleanly
+    // Windows built-in Alt-Tab switcher API + TOPMOST pulse for Windows 11 z-order breakthrough
+    try { SwitchToThisWindow(hwnd, 1); } catch {}
     SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
 
@@ -251,14 +268,16 @@ function activate(hwnd) {
     SetActiveWindow(hwnd);
     let ok = !!SetForegroundWindow(hwnd);
 
-    if (!ok) {
-      // Classic Alt-key wake fallback for stubborn foreground lock
+    if (!ok || GetForegroundWindow() !== hwnd) {
+      // Classic Alt-key wake fallback for stubborn Windows 11 foreground lock
       keybd_event(VK_MENU, 0, 0, 0);
       keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
       BringWindowToTop(hwnd);
-      ok = !!SetForegroundWindow(hwnd);
+      SetForegroundWindow(hwnd);
+      try { SwitchToThisWindow(hwnd, 1); } catch {}
+      ok = GetForegroundWindow() === hwnd;
     }
-    return ok;
+    return ok || GetForegroundWindow() === hwnd;
   } finally {
     if (attachedTarget) AttachThreadInput(myThread, targetThread, 0);
     if (attachedFg) AttachThreadInput(myThread, fgThread, 0);
@@ -267,6 +286,9 @@ function activate(hwnd) {
 
 module.exports = {
   currentDesktopName,
+  isLeftMouseDown,
+  isRightMouseDown,
+  isForegroundHwnd,
   foreground,
   enumerateWindows,
   windowsOf,

@@ -1,10 +1,14 @@
-// Generates crisp multi-resolution Windows .ico and .png assets of Gravi (Space Kitty)
-// using Electron's Chromium canvas so both light & dark taskbars pop with high contrast!
+// Generates crisp multi-resolution Windows .ico and .png assets directly from the
+// Nano Banana 3 Antigravity Space Kitten sprite (assets/sprites/antigravity-happy.png)
+// so both app icon and light/dark taskbar tray icons look unmistakable and studio-clean!
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
+app.disableHardwareAcceleration();
+
 const ASSETS = path.join(__dirname, '..', 'assets');
+const SPRITE_PATH = path.join(ASSETS, 'sprites', 'antigravity-happy.png');
 
 function packIco(pngBuffersWithSizes) {
   const count = pngBuffersWithSizes.length;
@@ -34,156 +38,108 @@ function packIco(pngBuffersWithSizes) {
 
 const RENDER_HTML = `<!doctype html><html><body style="margin:0;background:transparent">
 <script>
-function drawSpaceKittyIcon(size, variant) {
+let cachedImg = null;
+
+async function loadSprite(dataUrl) {
+  if (cachedImg) return cachedImg;
+  cachedImg = await new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = reject;
+    im.src = dataUrl;
+  });
+  return cachedImg;
+}
+
+async function drawMascotIcon(dataUrl, size, variant) {
+  const img = await loadSprite(dataUrl);
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const s = v => (v / 128) * size;
 
-  const rrect = (x, y, w, h, r) => {
-    ctx.beginPath();
-    ctx.roundRect(s(x), s(y), s(w), s(h), s(r));
-    ctx.closePath();
-  };
-
   if (variant === 'app') {
+    // Rich cosmic indigo-to-cyan rounded app badge
     const bg = ctx.createLinearGradient(0, 0, size, size);
-    bg.addColorStop(0, '#312E81');
-    bg.addColorStop(0.55, '#4F46E5');
+    bg.addColorStop(0, '#1E1B4B');
+    bg.addColorStop(0.55, '#4338CA');
     bg.addColorStop(1, '#0284C7');
-    rrect(6, 6, 116, 116, 30);
+    ctx.beginPath();
+    ctx.roundRect(s(4), s(4), s(120), s(120), s(30));
     ctx.fillStyle = bg;
     ctx.fill();
-  }
 
-  // Bold dark-indigo outer silhouette for high contrast on BOTH light & dark taskbars
-  const outline = '#1E1B4B';
-
-  // Left & Right Cat Ears
-  const drawEar = (x1, y1, x2, y2, x3, y3, inner) => {
-    ctx.beginPath();
-    ctx.moveTo(s(x1), s(y1));
-    ctx.quadraticCurveTo(s(x2), s(y2), s(x3), s(y3));
-    ctx.closePath();
-    ctx.fillStyle = inner ? '#F9A8D4' : '#F8FAFC';
+    // Subtle soft radial halo behind the Space Kitten
+    const halo = ctx.createRadialGradient(s(64), s(60), s(8), s(64), s(60), s(56));
+    halo.addColorStop(0, 'rgba(186, 230, 253, 0.36)');
+    halo.addColorStop(1, 'rgba(186, 230, 253, 0)');
+    ctx.fillStyle = halo;
     ctx.fill();
-    if (!inner) {
-      ctx.lineWidth = Math.max(1.4, s(6.5));
-      ctx.strokeStyle = outline;
-      ctx.lineJoin = 'round';
+
+    ctx.lineWidth = Math.max(1.2, s(3.2));
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+    ctx.stroke();
+
+    // Draw full Space Kitten comfortably centered inside badge
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(s(6), s(6), s(116), s(116), s(28));
+    ctx.clip();
+    ctx.drawImage(img, 0, 0, img.width, img.height, s(6), s(8), s(116), s(116));
+    ctx.restore();
+  } else {
+    // Tray icon (16..64px): tight face-portrait crop of Space Kitten inside high-contrast circular badge
+    // so it reads clearly on BOTH light and dark Windows 11 taskbars!
+    const bg = ctx.createRadialGradient(s(56), s(44), s(8), s(64), s(64), s(60));
+    bg.addColorStop(0, '#312E81');
+    bg.addColorStop(1, '#0F172A');
+    ctx.beginPath();
+    ctx.arc(s(64), s(64), s(58), 0, Math.PI * 2);
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    // Clip to circle & zoom onto Space Kitten's adorable face + helmet ears!
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(s(64), s(64), s(54), 0, Math.PI * 2);
+    ctx.clip();
+    // Source sprite is 512x512; kitten helmet+face sits nicely around x:100..410, y:18..330
+    ctx.drawImage(img, 96, 16, 326, 326, s(8), s(6), s(112), s(112));
+    ctx.restore();
+
+    // Crisp luminous outer rim
+    ctx.beginPath();
+    ctx.arc(s(64), s(64), s(58), 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(1.4, s(6.5));
+    ctx.strokeStyle = variant === 'ping' ? '#FB923C' : '#38BDF8';
+    ctx.stroke();
+
+    // Alert dot badge when mascot is actively notifying
+    if (variant === 'ping') {
+      ctx.beginPath();
+      ctx.arc(s(102), s(26), s(22), 0, Math.PI * 2);
+      ctx.fillStyle = '#EF4444';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.2, s(6));
+      ctx.strokeStyle = '#FFFFFF';
       ctx.stroke();
     }
-  };
-  drawEar(22, 54, 18, 12, 56, 32, false);
-  drawEar(106, 54, 110, 12, 72, 32, false);
-  drawEar(28, 48, 27, 25, 50, 36, true);
-  drawEar(100, 48, 101, 25, 78, 36, true);
-
-  // Chubby Kitty Head
-  ctx.beginPath();
-  ctx.ellipse(s(64), s(74), s(47), s(41), 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.lineWidth = Math.max(1.5, s(7));
-  ctx.strokeStyle = outline;
-  ctx.stroke();
-
-  // Translucent cyan space-helmet sheen rim
-  ctx.beginPath();
-  ctx.ellipse(s(64), s(74), s(43), s(37), 0, 0, Math.PI * 2);
-  ctx.lineWidth = Math.max(1, s(3.5));
-  ctx.strokeStyle = variant === 'ping' ? '#FB923C' : '#38BDF8';
-  ctx.stroke();
-
-  // Rosy Blush Cheeks
-  ctx.fillStyle = '#FB7185';
-  ctx.globalAlpha = 0.55;
-  ctx.beginPath();
-  ctx.ellipse(s(36), s(84), s(10), s(6), 0, 0, Math.PI * 2);
-  ctx.ellipse(s(92), s(84), s(10), s(6), 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Big Starry Eyes
-  const drawEye = cx => {
-    ctx.beginPath();
-    ctx.ellipse(s(cx), s(72), s(10), s(12), 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#1E1B4B';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(s(cx), s(75), s(7), s(7.5), 0, 0, Math.PI * 2);
-    ctx.fillStyle = variant === 'ping' ? '#F97316' : '#38BDF8';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(s(cx - 3.2), s(68), s(3.8), 0, Math.PI * 2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-  };
-  drawEye(46);
-  drawEye(82);
-
-  // Cute pink nose & w smile
-  ctx.beginPath();
-  ctx.arc(s(64), s(82), s(3.8), 0, Math.PI * 2);
-  ctx.fillStyle = '#F472B6';
-  ctx.fill();
-
-  ctx.strokeStyle = '#1E1B4B';
-  ctx.lineWidth = Math.max(1, s(3.5));
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(s(54), s(89));
-  ctx.quadraticCurveTo(s(59), s(95), s(64), s(89));
-  ctx.quadraticCurveTo(s(69), s(95), s(74), s(89));
-  ctx.stroke();
-
-  // Ping alert badge when active
-  if (variant === 'ping') {
-    ctx.beginPath();
-    ctx.arc(s(104), s(24), s(21), 0, Math.PI * 2);
-    ctx.fillStyle = '#EF4444';
-    ctx.fill();
-    ctx.lineWidth = Math.max(1.2, s(6));
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.stroke();
   }
 
   return c.toDataURL('image/png').split(',')[1];
 }
-window.drawSpaceKittyIcon = drawSpaceKittyIcon;
+window.drawMascotIcon = drawMascotIcon;
 </script></body></html>`;
 
-const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#312E81"/>
-      <stop offset="55%" stop-color="#4F46E5"/>
-      <stop offset="100%" stop-color="#0284C7"/>
-    </linearGradient>
-  </defs>
-  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#bg)"/>
-  <path d="M29 58 Q26 24 55 40 Z" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M99 58 Q102 24 73 40 Z" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M35 52 Q35 34 50 43 Z" fill="#FBCFE8"/>
-  <path d="M93 52 Q93 34 78 43 Z" fill="#FBCFE8"/>
-  <ellipse cx="64" cy="74" rx="39" ry="34" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="3.5"/>
-  <ellipse cx="42" cy="83" rx="7.5" ry="4.5" fill="#FB7185" opacity="0.5"/>
-  <ellipse cx="86" cy="83" rx="7.5" ry="4.5" fill="#FB7185" opacity="0.5"/>
-  <ellipse cx="50" cy="73" rx="7.5" ry="9" fill="#1E1B4B"/>
-  <ellipse cx="78" cy="73" rx="7.5" ry="9" fill="#1E1B4B"/>
-  <circle cx="50" cy="76" r="5" fill="#38BDF8"/>
-  <circle cx="78" cy="76" r="5" fill="#38BDF8"/>
-  <circle cx="47.5" cy="69.5" r="2.8" fill="#FFFFFF"/>
-  <circle cx="75.5" cy="69.5" r="2.8" fill="#FFFFFF"/>
-  <circle cx="64" cy="81" r="2.8" fill="#F472B6"/>
-  <path d="M57 87 Q60.5 91.5 64 87 Q67.5 91.5 71 87" fill="none" stroke="#1E1B4B" stroke-width="2.5" stroke-linecap="round"/>
-</svg>
-`;
-
 app.whenReady().then(async () => {
+  if (!fs.existsSync(SPRITE_PATH)) {
+    throw new Error(`Missing Nano Banana 3 sprite: ${SPRITE_PATH}`);
+  }
+  const spriteDataUrl = `data:image/png;base64,${fs.readFileSync(SPRITE_PATH).toString('base64')}`;
+
   fs.mkdirSync(ASSETS, { recursive: true });
   const win = new BrowserWindow({
     show: false,
@@ -197,7 +153,9 @@ app.whenReady().then(async () => {
   async function renderVariant(variant, sizes) {
     const items = [];
     for (const sz of sizes) {
-      const b64 = await win.webContents.executeJavaScript(`window.drawSpaceKittyIcon(${sz}, ${JSON.stringify(variant)})`);
+      const b64 = await win.webContents.executeJavaScript(
+        `window.drawMascotIcon(${JSON.stringify(spriteDataUrl)}, ${sz}, ${JSON.stringify(variant)})`
+      );
       items.push({ size: sz, buf: Buffer.from(b64, 'base64') });
     }
     return items;
@@ -211,8 +169,7 @@ app.whenReady().then(async () => {
   fs.writeFileSync(path.join(ASSETS, 'icon.png'), appFrames.find(f => f.size === 256).buf);
   fs.writeFileSync(path.join(ASSETS, 'tray.ico'), packIco(trayNormalFrames));
   fs.writeFileSync(path.join(ASSETS, 'tray-ping.ico'), packIco(trayPingFrames));
-  fs.writeFileSync(path.join(ASSETS, 'logo.svg'), LOGO_SVG, 'utf8');
 
-  console.log('Generated Space Kitty icons in assets/:', fs.readdirSync(ASSETS).join(', '));
+  console.log('Generated Nano Banana 3 Space Kitten icons in assets/:', fs.readdirSync(ASSETS).join(', '));
   app.quit();
 });

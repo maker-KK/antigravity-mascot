@@ -107,25 +107,61 @@
   }
 
   .char-preview {
-    width: 86px;
-    height: 84px;
+    width: 108px;
+    height: 108px;
     display: grid;
     place-items: center;
+    border-radius: 16px;
+    background: radial-gradient(circle at 50% 62%, var(--card-glow, rgba(56, 189, 248, 0.16)), rgba(15, 23, 42, 0.0) 72%);
+    cursor: pointer;
+    position: relative;
   }
-  .char-preview svg {
-    width: 84px;
-    height: 82px;
+  .char-preview .sprite-rig {
+    position: relative;
+    width: 102px;
+    height: 102px;
+    transition: transform 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
   }
-  .char-preview .eyes-happy,
-  .char-preview .brow-grumpy,
-  .char-preview .brow-angry,
-  .char-preview .m-flat,
-  .char-preview .m-frown,
-  .char-preview .mouth-open {
+  .char-preview .sprite-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 5px 8px rgba(2, 6, 23, 0.42));
+    transition: opacity 0.18s ease;
+  }
+  .char-preview .sprite-angry { opacity: 0; }
+  .char-tile.show-angry .char-preview .sprite-happy { opacity: 0; }
+  .char-tile.show-angry .char-preview .sprite-angry { opacity: 1; }
+  .char-tile:hover .char-preview .sprite-rig {
+    transform: translateY(-4px) scale(1.06) rotate(-2deg);
+  }
+  .mood-pill {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #CBD5E1;
     opacity: 0;
+    transition: opacity 0.16s ease;
   }
-  .char-tile:hover .char-preview .eyes-open { opacity: 0; }
-  .char-tile:hover .char-preview .eyes-happy { opacity: 1; }
+  .char-tile:hover .mood-pill,
+  .char-tile.show-angry .mood-pill {
+    opacity: 1;
+  }
+  .char-tile.show-angry .mood-pill {
+    background: rgba(127, 29, 29, 0.85);
+    border-color: rgba(252, 165, 165, 0.5);
+    color: #FEE2E2;
+  }
 
   .char-name {
     margin-top: 4px;
@@ -306,13 +342,13 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Antigravity Mascot Squad</h1>
-      <p class="sub">AGY · Claude · Codex · DSH 4대 AI 에이전트 통합 작업표시줄 알림 마스코트</p>
+      <h1>Antigravity Mascot Squad <span style="font-size:12px;font-weight:600;color:#38BDF8;vertical-align:middle;margin-left:4px;">v1.2</span></h1>
+      <p class="sub">마스코트 클릭 시 알림 보낸 AI 창으로 즉시 이동 · 우클릭 시 조용히 숨김</p>
     </div>
     <span class="port-pill" id="portBadge">127.0.0.1:47822</span>
   </header>
 
-  <h2>마스코트 4인방 미리보기 &amp; 즉시 테스트</h2>
+  <h2>마스코트 4인방 미리보기 &amp; 즉시 테스트 <span style="font-size:11.5px;font-weight:500;color:var(--text-muted);margin-left:4px;">(캐릭터 클릭 시 삐짐 표정 전환)</span></h2>
   <div class="roster" id="roster"></div>
 
   <div class="stage-bar">
@@ -446,8 +482,11 @@ function buildRoster() {
   container.innerHTML = ROSTER_META.map(({ id, btnCls }) => {
     const ch = CHARS[id];
     return `
-      <div class="char-tile">
-        <div class="char-preview">${ch.svg(`card_${id}`)}</div>
+      <div class="char-tile" data-tile="${id}">
+        <div class="char-preview" style="--card-glow:${ch.glowColor}" title="클릭해서 화난 표정 미리보기">
+          <span class="mood-pill">기본</span>
+          ${ch.render()}
+        </div>
         <div class="char-name">${ch.appLabel} · ${ch.nameKo}</div>
         <div class="char-role">${ch.roleKo}</div>
         <div class="tile-actions">
@@ -458,6 +497,14 @@ function buildRoster() {
     `;
   }).join('');
 
+  container.querySelectorAll('.char-preview').forEach(preview => {
+    preview.onclick = () => {
+      const tile = preview.closest('.char-tile');
+      const angry = tile.classList.toggle('show-angry');
+      const pill = preview.querySelector('.mood-pill');
+      if (pill) pill.textContent = angry ? '삐짐 💢' : '기본';
+    };
+  });
   container.querySelectorAll('[data-test]').forEach(btn => {
     const id = btn.getAttribute('data-test');
     const meta = ROSTER_META.find(m => m.id === id);

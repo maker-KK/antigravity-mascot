@@ -1,9 +1,10 @@
-// End-to-end automated smoke test for Antigravity Mascot v1.1 (4-Agent Unified Edition):
-// 1. Antigravity plugin & cmd.exe fallback JSON contract
-// 2. Claude settings.json hook preservation & backup
-// 3. Codex hooks.json preservation & Windows toast XML classifier
-// 4. DSH Cordis bundle & cordis.patch.yml backup + insertion/removal
-// 5. Live Electron app verifying all 4 agents, endpoints, and renderer states
+// End-to-end automated smoke test for Antigravity Mascot v1.2 (Nano Banana 3 + Win32 Click-to-Focus):
+// 1. Nano Banana 3 sprite assets + Win32 hardware click/focus bindings
+// 2. Antigravity plugin & cmd.exe fallback JSON contract
+// 3. Claude settings.json hook preservation & backup
+// 4. Codex hooks.json preservation & Windows toast XML classifier
+// 5. DSH Cordis bundle & cordis.patch.yml backup + insertion/removal
+// 6. Live Electron app verifying all 4 agents, endpoints, and renderer states
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -57,6 +58,24 @@ function request(method, reqPath, bodyObj) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function main() {
+  console.log('0) Verifying Nano Banana 3 RGBA sprites & Win32 bindings...');
+  const spritesDir = path.join(__dirname, '..', 'assets', 'sprites');
+  for (const agent of ['antigravity', 'claude', 'codex', 'dsh']) {
+    for (const pose of ['happy', 'angry']) {
+      const p = path.join(spritesDir, `${agent}-${pose}.png`);
+      assert.ok(fs.existsSync(p), `Missing sprite: ${p}`);
+      const hdr = fs.readFileSync(p).subarray(0, 8);
+      assert.strictEqual(hdr.toString('hex'), '89504e470d0a1a0a', `Invalid PNG header: ${p}`);
+    }
+  }
+  const w32 = require('../src/win32');
+  for (const fn of ['isLeftMouseDown', 'isRightMouseDown', 'isForegroundHwnd', 'activate', 'alive', 'windowsOf']) {
+    assert.strictEqual(typeof w32[fn], 'function', `win32.${fn} must be a function`);
+  }
+  assert.strictEqual(typeof w32.isLeftMouseDown(), 'boolean');
+  assert.strictEqual(typeof w32.isRightMouseDown(), 'boolean');
+  console.log('   OK: All 8 Nano Banana 3 PNG sprites & Win32 bindings verified');
+
   console.log('1) Testing Antigravity plugin & cmd.exe fallback contract...');
   const agyRes = agyHooks.apply({ enabled: true, stopHook: true, port: TEST_PORT });
   assert.strictEqual(agyRes.installed, true);

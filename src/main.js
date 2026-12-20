@@ -1,9 +1,9 @@
-// Antigravity Mascot v1.1 — Main Process
-// Unified Windows taskbar companion with 4 bespoke characters for:
-//   - Antigravity (Gravi — Zero-G Starlight Space Kitty)
-//   - Claude      (Chlo  — Cozy Apricot Sunburst Bear)
-//   - Codex       (Codi  — Mint OpenAI Blossom Penguin)
-//   - DSH         (Deepy — DeepSeek Harness Baby Whale)
+// Antigravity Mascot v1.2 — Main Process
+// Unified Windows taskbar companion with 4 Nano Banana 3 animal mascots for:
+//   - Antigravity (Gravi — Fluffy Scottish Fold Space Kitten)
+//   - Claude      (Chlo  — Warm Apricot Baby Red Panda)
+//   - Codex       (Codi  — Fluffy Mint Baby Emperor Penguin)
+//   - DSH         (Deepy — Sapphire Harness Baby Whale)
 const { app, BrowserWindow, Tray, Menu, screen, ipcMain, shell, nativeImage, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -124,6 +124,10 @@ const APP_TARGETS = {
   },
 };
 
+const ALL_KNOWN_EXES = new Set(
+  Object.values(APP_TARGETS).flatMap(spec => spec.exes.map(e => e.toLowerCase()))
+);
+
 // ---------- Runtime State ----------
 let overlayWin = null;
 let settingsWin = null;
@@ -138,6 +142,9 @@ let lastFocusResult = null;
 let overlayHitboxes = null; // { mascot, bubble } in CSS px
 let cursorOverOverlay = false;
 let cursorPollTimer = null;
+let prevLeftMouseDown = false;
+let prevRightMouseDown = false;
+let lastOverlayClickAt = 0;
 const dismissCooldownUntil = { antigravity: 0, claude: 0, codex: 0, dsh: 0 };
 const recentEvents = [];
 
@@ -163,9 +170,12 @@ function matchesApp(w, source) {
   if (/mascot/i.test(w.title) || w.exe === 'antigravitymascot.exe') return false;
   const spec = APP_TARGETS[source];
   if (!spec) return false;
-  if (spec.exes.includes(w.exe)) return true;
+  const exe = (w.exe || '').toLowerCase();
+  if (spec.exes.includes(exe)) return true;
+  // Never let one AI desktop app's window title cross-match another AI app (e.g., Antigravity titled "Claude ...")
+  if (ALL_KNOWN_EXES.has(exe)) return false;
   // Avoid matching a browser tab mentioning the app name when the native desktop app exists
-  if (/^(chrome|msedge|firefox|brave|arc)\.exe$/.test(w.exe)) return false;
+  if (/^(chrome|msedge|firefox|brave|arc)\.exe$/.test(exe)) return false;
   return spec.titleRe.test(w.title);
 }
 
@@ -255,33 +265,81 @@ function pointInRect(px, py, r, pad) {
   return px >= r.left - pad && px <= r.right + pad && py >= r.top - pad && py <= r.bottom + pad;
 }
 
-// Native Win32 cursor polling (40ms while overlay is visible) completely eliminates
-// Electron's flaky Windows setIgnoreMouseEvents({ forward: true }) missed-click bug!
+function handleOverlayClick(sourceHint, isRightClick, trigger) {
+  const now = Date.now();
+  if (now - lastOverlayClickAt < 450) return false;
+  lastOverlayClickAt = now;
+
+  const target = normalizeSource(
+    sourceHint || (activeAlert && activeAlert.source) || lastShownSource
+  );
+  dismissCooldownUntil[target] = now + 4500;
+  activeAlert = null;
+  stopCursorPoll();
+
+  if (overlayWin && !overlayWin.isDestroyed()) {
+    overlayWin.setIgnoreMouseEvents(true, { forward: true });
+    if (trigger === 'win32-poll') {
+      overlayWin.webContents.send('leave', { clicked: !isRightClick });
+    }
+  }
+
+  if (isRightClick) {
+    recordEvent(target, `우클릭으로 숨김 (${trigger})`);
+  } else {
+    recordEvent(target, `마스코트 클릭 → 창 전환 (${trigger})`);
+    focusTarget(target, trigger);
+  }
+  broadcastState();
+  return true;
+}
+
+// Native Win32 cursor + hardware click polling (20ms while overlay is visible) completely eliminates
+// Windows transparent focusable:false window missed-click bugs!
 function pollCursorOverOverlay() {
   if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) {
     stopCursorPoll();
     return;
   }
-  if (!overlayHitboxes) return;
   try {
+    const leftDown = !!(w32 && typeof w32.isLeftMouseDown === 'function' && w32.isLeftMouseDown());
+    const rightDown = !!(w32 && typeof w32.isRightMouseDown === 'function' && w32.isRightMouseDown());
+    const leftPressed = leftDown && !prevLeftMouseDown;
+    const rightPressed = rightDown && !prevRightMouseDown;
+    prevLeftMouseDown = leftDown;
+    prevRightMouseDown = rightDown;
+
+    if (!overlayHitboxes) return;
     const pt = screen.getCursorScreenPoint();
     const b = overlayWin.getBounds();
     const z = curScale();
     const cx = (pt.x - b.x) / z;
     const cy = (pt.y - b.y) / z;
-    const over = pointInRect(cx, cy, overlayHitboxes.mascot, 14) ||
-      pointInRect(cx, cy, overlayHitboxes.bubble, 10);
+    const over = pointInRect(cx, cy, overlayHitboxes.mascot, 18) ||
+      pointInRect(cx, cy, overlayHitboxes.bubble, 12);
+
     if (over !== cursorOverOverlay) {
       cursorOverOverlay = over;
-      overlayWin.setIgnoreMouseEvents(!over, { forward: true });
+      if (over) overlayWin.setIgnoreMouseEvents(false);
+      else overlayWin.setIgnoreMouseEvents(true, { forward: true });
       overlayWin.webContents.send('hover', over);
+    }
+
+    if (over && activeAlert) {
+      if (leftPressed) {
+        handleOverlayClick(activeAlert.source, false, 'win32-poll');
+      } else if (rightPressed) {
+        handleOverlayClick(activeAlert.source, true, 'win32-poll');
+      }
     }
   } catch {}
 }
 
 function startCursorPoll() {
   if (cursorPollTimer) return;
-  cursorPollTimer = setInterval(pollCursorOverOverlay, 40);
+  prevLeftMouseDown = !!(w32 && typeof w32.isLeftMouseDown === 'function' && w32.isLeftMouseDown());
+  prevRightMouseDown = !!(w32 && typeof w32.isRightMouseDown === 'function' && w32.isRightMouseDown());
+  cursorPollTimer = setInterval(pollCursorOverOverlay, 20);
 }
 
 function stopCursorPoll() {
@@ -290,6 +348,8 @@ function stopCursorPoll() {
     cursorPollTimer = null;
   }
   cursorOverOverlay = false;
+  prevLeftMouseDown = false;
+  prevRightMouseDown = false;
 }
 
 function notify({ source = 'antigravity', reason = 'complete', stage = 0, force = false } = {}) {
@@ -407,7 +467,33 @@ function launchViaAumid(aumid) {
   }
 }
 
-function focusTarget(source) {
+function launchTargetFallback(src, spec, clickTrigger) {
+  // App may be closed to system tray or MSIX-packaged (WindowsApps cannot be spawned directly!)
+  if (spec.aumid && launchViaAumid(spec.aumid)) {
+    lastFocusResult = { source: src, method: `aumid:${spec.aumid}`, clickTrigger, ok: true, at: new Date().toTimeString().slice(0, 8) };
+    return true;
+  }
+
+  // Fallback to non-WindowsApps executable path or custom URI protocol
+  const exe = knownExe[src] || spec.fallbackExe();
+  if (exe && !/\\WindowsApps\\/i.test(exe) && fs.existsSync(exe)) {
+    try {
+      spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+      lastFocusResult = { source: src, method: `spawn:${path.basename(exe)}`, clickTrigger, ok: true, at: new Date().toTimeString().slice(0, 8) };
+      return true;
+    } catch {}
+  }
+
+  if (spec.protocol) {
+    shell.openExternal(spec.protocol).catch(() => {});
+    lastFocusResult = { source: src, method: `protocol:${spec.protocol}`, clickTrigger, ok: true, at: new Date().toTimeString().slice(0, 8) };
+    return true;
+  }
+
+  return false;
+}
+
+function focusTarget(source, clickTrigger = 'api') {
   const src = normalizeSource(source);
   const spec = APP_TARGETS[src];
   let activated = false;
@@ -438,38 +524,51 @@ function focusTarget(source) {
 
       if (h) {
         activated = w32.activate(h);
-        lastFocusResult = { source: src, method: pickedVia, hwnd: h, ok: activated, at: new Date().toTimeString().slice(0, 8) };
-        if (activated) return true;
+        const fgVerified = typeof w32.isForegroundHwnd === 'function' ? w32.isForegroundHwnd(h) : activated;
+        lastFocusResult = {
+          source: src,
+          method: pickedVia,
+          clickTrigger,
+          hwnd: h,
+          ok: activated || fgVerified,
+          fgVerified,
+          at: new Date().toTimeString().slice(0, 8),
+        };
+
+        // Post-release retry (150ms): if mouse-down capture or Windows 11 foreground lock
+        // blocked immediate foreground switch, retry once more and fall back to AUMID if needed!
+        if (!fgVerified) {
+          setTimeout(() => {
+            try {
+              if (w32.alive(h) && !w32.isForegroundHwnd(h)) {
+                const retryOk = w32.activate(h);
+                const retryFg = w32.isForegroundHwnd(h);
+                if (retryFg) {
+                  lastFocusResult = {
+                    source: src,
+                    method: `${pickedVia}:retry`,
+                    clickTrigger,
+                    hwnd: h,
+                    ok: true,
+                    fgVerified: true,
+                    at: new Date().toTimeString().slice(0, 8),
+                  };
+                } else {
+                  launchTargetFallback(src, spec, `${clickTrigger}:post-retry`);
+                }
+              }
+            } catch {}
+          }, 150);
+        }
+        return true;
       }
     } catch (e) {
-      lastFocusResult = { source: src, method: 'win32-error', error: e.message, at: new Date().toTimeString().slice(0, 8) };
+      lastFocusResult = { source: src, method: 'win32-error', clickTrigger, error: e.message, at: new Date().toTimeString().slice(0, 8) };
       console.error('[focusTarget:win32]', src, e.message);
     }
   }
 
-  // 4. App may be closed to system tray or MSIX-packaged (WindowsApps cannot be spawned directly!)
-  if (spec.aumid && launchViaAumid(spec.aumid)) {
-    lastFocusResult = { source: src, method: `aumid:${spec.aumid}`, ok: true, at: new Date().toTimeString().slice(0, 8) };
-    return true;
-  }
-
-  // 5. Fallback to non-WindowsApps executable path or custom URI protocol
-  const exe = knownExe[src] || spec.fallbackExe();
-  if (exe && !/\\WindowsApps\\/i.test(exe) && fs.existsSync(exe)) {
-    try {
-      spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
-      lastFocusResult = { source: src, method: `spawn:${path.basename(exe)}`, ok: true, at: new Date().toTimeString().slice(0, 8) };
-      return true;
-    } catch {}
-  }
-
-  if (spec.protocol) {
-    shell.openExternal(spec.protocol).catch(() => {});
-    lastFocusResult = { source: src, method: `protocol:${spec.protocol}`, ok: true, at: new Date().toTimeString().slice(0, 8) };
-    return true;
-  }
-
-  return activated;
+  return launchTargetFallback(src, spec, clickTrigger) || activated;
 }
 
 // ---------- Hook Sync ----------
@@ -857,7 +956,8 @@ function createTray() {
 ipcMain.on('mascot:mouse', (_e, over) => {
   if (overlayWin && !overlayWin.isDestroyed()) {
     cursorOverOverlay = !!over;
-    overlayWin.setIgnoreMouseEvents(!over, { forward: true });
+    if (over) overlayWin.setIgnoreMouseEvents(false);
+    else overlayWin.setIgnoreMouseEvents(true, { forward: true });
   }
 });
 
@@ -876,30 +976,11 @@ ipcMain.on('mascot:idle', () => {
 ipcMain.on('mascot:ping', (_e, on) => setTrayPing(on));
 
 ipcMain.on('mascot:clicked', (_e, rendererSource) => {
-  const target = normalizeSource(
-    rendererSource || (activeAlert && activeAlert.source) || lastShownSource
-  );
-  dismissCooldownUntil[target] = Date.now() + 4000;
-  activeAlert = null;
-  stopCursorPoll();
-  if (overlayWin && !overlayWin.isDestroyed()) {
-    overlayWin.setIgnoreMouseEvents(true, { forward: true });
-  }
-  focusTarget(target);
-  broadcastState();
+  handleOverlayClick(rendererSource, false, 'dom-ipc');
 });
 
 ipcMain.on('mascot:dismissOnly', (_e, rendererSource) => {
-  const target = normalizeSource(
-    rendererSource || (activeAlert && activeAlert.source) || lastShownSource
-  );
-  dismissCooldownUntil[target] = Date.now() + 4000;
-  activeAlert = null;
-  stopCursorPoll();
-  if (overlayWin && !overlayWin.isDestroyed()) {
-    overlayWin.setIgnoreMouseEvents(true, { forward: true });
-  }
-  broadcastState();
+  handleOverlayClick(rendererSource, true, 'dom-ipc');
 });
 
 ipcMain.on('mascot:status', (_e, s) => {

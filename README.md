@@ -47,8 +47,13 @@
 ```powershell
 npm install
 npm run icons
-npm test
+npm run test:unit      # 모든 OS: 요청 차단, 한글 body, 이벤트 표시
+npm test               # Windows: 위 테스트 + 실제 앱 스모크 테스트
 npm run dist:portable
 ```
+
+### 로컬 서버 보안
+
+훅 서버는 `127.0.0.1:47822`에서만 열리지만, 브라우저에 열린 웹페이지도 이 주소로 요청을 보낼 수 있습니다. 그래서 `Origin`이나 `Sec-Fetch-Site`가 붙은 브라우저 요청과 `Host`가 이 컴퓨터가 아닌 요청은 403으로 거절합니다. 훅이 보낸 글자는 관리 화면에 HTML이 아닌 텍스트로만 표시합니다.
 
 MIT License © 2026 maker-KK

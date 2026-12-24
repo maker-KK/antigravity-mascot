@@ -16,6 +16,7 @@ const claudeHooks = require('./hooks-claude');
 const codexHooks = require('./hooks-codex');
 const dshHooks = require('./hooks-dsh');
 const toasts = require('./toasts');
+const { isHookRequest, readBody } = require('./request-guard');
 
 let w32 = null;
 try {
@@ -160,7 +161,7 @@ const knownExe = {
 function recordEvent(source, detail) {
   const now = new Date();
   const time = now.toTimeString().slice(0, 8);
-  recentEvents.unshift({ source: normalizeSource(source), detail, time });
+  recentEvents.unshift({ source: normalizeSource(source), detail: String(detail).slice(0, 200), time });
   if (recentEvents.length > 16) recentEvents.length = 16;
   broadcastState();
 }
@@ -632,17 +633,12 @@ const CLAUDE_ASK_TOOLS = ['AskUserQuestion', 'ExitPlanMode'];
 
 function startHookServer() {
   server = http.createServer((req, res) => {
-    if (req.headers.origin) {
+    if (!isHookRequest(req.headers, PORT)) {
       res.writeHead(403);
       res.end();
       return;
     }
-    let body = '';
-    req.on('data', chunk => {
-      body += chunk;
-      if (body.length > 1e6) req.destroy();
-    });
-    req.on('end', () => {
+    readBody(req, body => {
       const parsed = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
       const pathname = parsed.pathname;
 

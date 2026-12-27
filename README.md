@@ -52,3 +52,9 @@ npm run dist:portable
 ```
 
 MIT License © 2026 maker-KK
+
+## Support
+
+If this project saved you time or helped your workflow, consider buying me a coffee!
+
+<a href="https://buymeacoffee.com/ssoka" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="45"></a>

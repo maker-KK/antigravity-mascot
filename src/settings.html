@@ -545,10 +545,22 @@ function render(state) {
 
   if (Array.isArray(recentEvents) && recentEvents.length > 0) {
     const labels = { antigravity: 'Antigravity', claude: 'Claude', codex: 'Codex', dsh: 'DSH' };
-    $('logList').innerHTML = recentEvents.map(ev => {
-      const src = ev.source || 'antigravity';
-      return `<div class="log-item"><span><span class="tag-${src}">[${labels[src] || src}]</span> ${ev.detail}</span><span>${ev.time}</span></div>`;
-    }).join('');
+    // Event text comes from hooks and Windows notifications, so it is inserted as text, never as HTML.
+    const span = (text, cls) => {
+      const el = document.createElement('span');
+      if (cls) el.className = cls;
+      el.textContent = text;
+      return el;
+    };
+    $('logList').replaceChildren(...recentEvents.map(ev => {
+      const src = labels[ev.source] ? ev.source : 'antigravity';
+      const line = document.createElement('span');
+      line.append(span(`[${labels[src]}]`, `tag-${src}`), ` ${ev.detail}`);
+      const item = document.createElement('div');
+      item.className = 'log-item';
+      item.append(line, span(ev.time));
+      return item;
+    }));
   }
 }
 

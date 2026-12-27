@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "icons": "electron tools/make-icons.js",
-    "test": "node test/smoke-test.js",
+    "test": "npm run test:unit && node test/smoke-test.js",
+    "test:unit": "node --test test/unit.test.js",
     "dist:portable": "electron-builder --win portable --x64",
     "dist": "electron-builder --win nsis portable --x64"
   },
